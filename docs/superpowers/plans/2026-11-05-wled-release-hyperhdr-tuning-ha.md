@@ -864,13 +864,13 @@ git commit -m "feat: settings page fields, docs and version 1.2.0 for the fork"
 Run:
 ```bash
 cp dist/TizenHalo-*-s84f-90.tpk /tmp/halo.tpk 2>/dev/null || cp dist/*.tpk /tmp/halo.tpk
-~/tizen-studio/tools/ide/bin/tizen package -t tpk -s MichiTV -- /tmp/halo.tpk
+~/tizen-studio/tools/ide/bin/tizen package -t tpk -s <your-signing-profile> -- /tmp/halo.tpk
 ~/tizen-studio/tools/sdb connect <TV-IP>:26101
 ~/tizen-studio/tools/ide/bin/tizen install -n /tmp/halo.tpk -s <TV-IP>:26101
 ~/tizen-studio/tools/ide/bin/tizen run -p io.github.tenda96.TizenHalo.Service -s <TV-IP>:26101
 ```
 (`<TV-IP>` from the local memory note; never write it into the repo.)
-Expected: `Tizen application is successfully installed.`; `GET http://<TV-IP>:8793/api/status` shows `"version":"tizenhalo-1.2.0-kru5e"` and the layout is still `HyperHDR Wohnzimmer` with 240 LEDs.
+Expected: `Tizen application is successfully installed.`; `GET http://<TV-IP>:8793/api/status` shows `"version":"tizenhalo-1.2.0-kru5e"` and the layout is still `the imported HyperHDR layout` with 240 LEDs.
 
 - [ ] **Step 2: Video playing**
 
@@ -956,7 +956,7 @@ Summarise which entities exist and whether the existing automations need changes
 
 - [ ] **Step 1: Privacy check over the whole branch**
 
-Run: `git diff main...HEAD | grep -E '192\.168|100\.[0-9]+\.[0-9]+\.[0-9]+|\.p12|DUID|michikru|krusemichael'; echo "exit=$?"`
+Run: `git diff main...HEAD | grep -E '192\.168|100\.[0-9]+\.[0-9]+\.[0-9]+|\.p12|DUID'; echo "exit=$?"`. Also grep for your own personal identifiers from a local, git-excluded list.
 Expected: `exit=1`.
 
 - [ ] **Step 2: Push**

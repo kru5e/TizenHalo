@@ -135,16 +135,21 @@ namespace TizenAmbilight
             IdleState = "sending"; IdleReason = "picture"; _releasedLogged = false;
         }
 
+        /// <summary>Drop the remembered frame so a stale picture is never held after a release or settings change.</summary>
+        static void ForgetPayload() { _lastPayload = null; }
+
         /// <summary>One frame-less iteration: decide via ReleasePolicy and act. Never throws.</summary>
         static void IdleStep(Config cfg, string reason)
         {
+            if (_stopping) return;
             if (!CanSend(cfg) && cfg.OutputEnabled) return;
             double age = _lastGoodFrameUtc == DateTime.MinValue ? -1 : (DateTime.UtcNow - _lastGoodFrameUtc).TotalMilliseconds;
             // Interpolation self-holds the last frame for 1100 ms: do not Stop() it (that would clear the
             // blend and make a short capture stutter step visibly) nor flap the state.
             if (cfg.IdleBehavior != "black" && cfg.OutputEnabled && cfg.Interpolation && age >= 0 && age < 1000) return;
             IdleAction a = ReleasePolicy.Decide(cfg.OutputEnabled, age, cfg.IdleBehavior, cfg.ReleaseAfterMs, BlankAfterNoFrameMs);
-            IdleState = ReleasePolicy.StateName(a); IdleReason = reason;
+            // A short gap after a seen frame keeps the previous state/reason (no flapping).
+            if (!(age >= 0 && age < BlankAfterNoFrameMs)) { IdleState = ReleasePolicy.StateName(a); IdleReason = reason; }
             switch (a)
             {
                 case IdleAction.Blackout:
@@ -161,6 +166,7 @@ namespace TizenAmbilight
                     break;
                 case IdleAction.Release:
                     InterpolatedOutput.Stop();
+                    _lastPayload = null;
                     if (!_releasedLogged) { L("released strip to WLED: " + reason); _releasedLogged = true; }
                     break;
             }

@@ -2,8 +2,11 @@
 
 ## 1.2.0-kru5e (fork)
 - Hand the strip back to WLED after 5 s without a picture (`idleBehavior`, `releaseAfterMs`).
+- Default changed: existing installs switch to `release`; set `idleBehavior` to `black` to keep the v1.1.3 behaviour.
+- In release mode, shutdown and settings changes no longer blank the strip.
 - `/api/ha` for Home Assistant.
-- S90D confirmed working with the `s84f-90` package.
+- `/api/status` adds `idle_state`, `idle_reason`, `source`.
+- S90D confirmed working with the 1.1.3 `s84f-90` package; 1.2.0 pending on-device test.
 
 ## 1.0.0 — 2026-10-26
 

@@ -19,6 +19,15 @@ static class HaApiTests
         Check((bool)p["outputEnabled"] == false && Math.Abs((double)p["gain"] - 1.5) < 1e-9, "patch mapping");
         bool threw = false; try { HaApi.ToPatch(new Dictionary<string, object> { {"brightness",5d} }); } catch (ArgumentException) { threw = true; }
         Check(threw, "brightness below 10 rejected");
+        foreach (object bad in new object[] { new Dictionary<string, object>(), "50", true, null, 200.01 })
+        {
+            threw = false; try { HaApi.ToPatch(new Dictionary<string, object> { {"brightness",bad} }); } catch (ArgumentException) { threw = true; }
+            Check(threw, "brightness rejected: " + (bad == null ? "null" : bad.GetType().Name));
+        }
+        Check((double)HaApi.ToPatch(new Dictionary<string, object> { {"brightness",10d} })["gain"] == 0.1, "brightness 10 accepted");
+        Check((double)HaApi.ToPatch(new Dictionary<string, object> { {"brightness",200d} })["gain"] == 2.0, "brightness 200 accepted");
+        threw = false; try { HaApi.ToPatch(new Dictionary<string, object> { {"output_enabled","yes"} }); } catch (ArgumentException) { threw = true; }
+        Check(threw, "output_enabled string rejected");
         threw = false; try { HaApi.ToPatch(new Dictionary<string, object> { {"colour","red"} }); } catch (ArgumentException) { threw = true; }
         Check(threw, "unknown keys rejected");
         Console.WriteLine("PASS: ha api");

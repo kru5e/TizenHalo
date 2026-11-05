@@ -31,8 +31,11 @@ capture (YUV planes in memory) → black-bar detection → zone averages in YUV 
   scene cuts. The constants are scaled by the real time between frames, so the response is the same at
   10, 15 or 25 frames per second.
 - **Output.** WLED's DRGB realtime protocol over UDP (port 21324 by default), up to 490 LEDs, with a
-  short timeout byte so a killed app cannot leave the strip latched on a color. While no frame arrives,
-  black is re-sent before the timeout expires so WLED does not fall back to its own effect.
+  short timeout byte so a killed app cannot leave the strip latched on a color. With the default
+  `idleBehavior=release`, the last colors are held for `releaseAfterMs` while no frame arrives; the hold
+  packets carry a DRGB timeout of up to 4 s so backoff gaps stay latched. After that nothing is sent and
+  WLED restores its own state. `idleBehavior=black` keeps the previous behavior: black is re-sent before
+  the timeout expires so WLED does not fall back to its own effect.
 - **Interpolation.** A separate thread sends packets at 30 or 60 Hz, blending linearly from the previous
   frame's colors to the newest ones. It stops after 1.1 s without a new frame.
 
@@ -40,9 +43,12 @@ capture (YUV planes in memory) → black-bar detection → zone averages in YUV 
 
 - Captures are paced on a monotonic clock with a fractional period (15 fps = 66.67 ms). A static picture
   is captured less often (up to three times the period, at most 200 ms between captures).
-- After 1.1 s without a usable frame the strip is blanked and kept black.
+- With `idleBehavior=release` (default), the last colors are held for `releaseAfterMs` without a usable
+  frame, then the strip is handed back to WLED. Turning output off releases it at once, and nothing is
+  blanked on shutdown. With `idleBehavior=black`, the strip is blanked after 1.1 s and kept black.
 - The TV's local REST API (`http://127.0.0.1:8001/api/v2/`) tells the service when the panel is in
-  standby; captures stop and the strip stays black until the panel is on again.
+  standby; captures stop and the strip is released to WLED (`idleBehavior=black`: it stays black) until
+  the panel is on again.
 - Failed captures back off; a short, bounded retry is used only for the transient empty frames described
   below.
 

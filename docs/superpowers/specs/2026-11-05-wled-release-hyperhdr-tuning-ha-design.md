@@ -144,7 +144,7 @@ Konfigurationsprüfung, jede Änderung vorher mit dem Nutzer abgestimmt):
   `rest_command.ambilight_set` auf
 - Ist der TV aus, sind die Entitäten `unavailable`; das ist gewollt und heißt „Ambilight aus“.
 
-Bestehende Automationen („WLED & TV: Master Steuerung“, Lichtschwert) bleiben funktional; ob sie
+Bestehende Automationen (existing WLED/TV automations) bleiben funktional; ob sie
 Anpassungen brauchen, wird nach dem Test entschieden und mit dem Nutzer abgestimmt.
 
 ## 4. Profil und Status

@@ -37,7 +37,7 @@ namespace TizenAmbilight
                 }
                 else if (kv.Key == "brightness")
                 {
-                    if (kv.Value is string || kv.Value is bool || kv.Value == null) throw new ArgumentException("brightness: number required");
+                    if (!(kv.Value is double || kv.Value is long || kv.Value is int)) throw new ArgumentException("brightness: number required");
                     double b = Convert.ToDouble(kv.Value, CultureInfo.InvariantCulture);
                     if (double.IsNaN(b) || b < 10 || b > 200) throw new ArgumentException("brightness: 10 to 200");
                     patch["gain"] = b / 100.0;

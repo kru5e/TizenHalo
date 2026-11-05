@@ -367,7 +367,7 @@ namespace TizenAmbilight
                         if(previous.IdleBehavior=="black"&&previous.HasWled&&(previous.WledIp!=next.WledIp||previous.WledPort!=next.WledPort||
                                              previous.LedCount!=next.LedCount||!next.OutputEnabled))
                             WledOutput.SendBlackout(previous.WledIp,previous.WledPort,previous.LedCount);
-                        cfg=next; _cfg=cfg; settingsRevision=LocalSettings.Revision;
+                        cfg=next; _cfg=cfg; settingsRevision=LocalSettings.Revision; ForgetPayload();
                         layout=null; smoothed=null;
                         barTop=barLeft=0;barBottom=barRight=-1;candCount=candCountX=0;
                         st.Window.Restart();st.WindowFrames=0;
@@ -388,7 +388,7 @@ namespace TizenAmbilight
                             WledOutput.SendBlackout(cfg.WledIp,cfg.WledPort,cfg.LedCount);
                             _lastBlackoutUtc=DateTime.UtcNow;
                         }
-                        IdleState=cfg.IdleBehavior=="black"?"blanked":"released"; IdleReason="output disabled";
+                        IdleState=cfg.IdleBehavior=="black"?"blanked":"released"; IdleReason="output disabled"; ForgetPayload();
                         PpiCapture.Park();
                         st.LastStatus="LED output disabled in settings";
                         MaybePost(cfg,captureDir,layout,smoothed,st);

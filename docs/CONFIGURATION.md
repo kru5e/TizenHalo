@@ -76,6 +76,16 @@ Measurements are in [TECHNICAL.md](TECHNICAL.md#capture-rate).
 
 `POST /api/ha` with a JSON body sets `output_enabled` (boolean) and/or `brightness` (10–200). Both fields are optional.
 
+- POST needs `Content-Type: application/json`.
+- The request `Host` must be the TV's IP address or `localhost`; hostnames are refused.
+- `reason` is free text; do not match on it.
+- The POST response reflects the saved settings; `state` updates on the next loop iteration.
+
+## Using a HyperHDR layout
+
+Open LED Studio, import the HyperHDR LED list (a JSON array of `{hmin,hmax,vmin,vmax}`), then Apply to TV.
+Gaps such as a TV stand are kept.
+
 ## LED mapping
 
 Look at the TV from the front. Count LEDs clockwise starting from the top-left corner: the LED where the
