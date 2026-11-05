@@ -1,0 +1,23 @@
+using System;
+using TizenAmbilight;
+
+static class ReleasePolicyTests
+{
+    static void Check(bool ok, string m) { if (!ok) throw new Exception(m); }
+    public static void Run()
+    {
+        // release mode
+        Check(ReleasePolicy.Decide(true, 100, "release", 5000, 1100) == IdleAction.HoldLast, "short gap holds last colours");
+        Check(ReleasePolicy.Decide(true, 4999, "release", 5000, 1100) == IdleAction.HoldLast, "just before the limit still holds");
+        Check(ReleasePolicy.Decide(true, 5000, "release", 5000, 1100) == IdleAction.Release, "at the limit the strip is released");
+        Check(ReleasePolicy.Decide(true, -1, "release", 5000, 1100) == IdleAction.Release, "no frame yet: nothing to hold");
+        Check(ReleasePolicy.Decide(false, 10, "release", 5000, 1100) == IdleAction.Release, "output off releases at once");
+        // black mode (upstream behaviour)
+        Check(ReleasePolicy.Decide(true, 1000, "black", 5000, 1100) == IdleAction.Wait, "black: wait before blanking");
+        Check(ReleasePolicy.Decide(true, 1100, "black", 5000, 1100) == IdleAction.Blackout, "black: blank after blankAfterMs");
+        Check(ReleasePolicy.Decide(true, -1, "black", 5000, 1100) == IdleAction.Wait, "black: never blank before a first frame");
+        Check(ReleasePolicy.Decide(false, 10, "black", 5000, 1100) == IdleAction.Blackout, "black: output off blanks");
+        Check(ReleasePolicy.StateName(IdleAction.Release) == "released", "state name");
+        Console.WriteLine("PASS: release policy");
+    }
+}

@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>disable</ImplicitUsings></PropertyGroup><ItemGroup><PackageReference Include="Net.Codecrete.QrCodeGenerator" Version="2.0.4"/>
 <Compile Include="../app/src/ServiceHeartbeat.cs"/>
+<Compile Include="../app/src/ReleasePolicy.cs"/>
 <Compile Include="../app/src/LaunchRole.cs"/>
 <Compile Include="../app/src/CaptureRetry.cs"/>
 <Compile Include="../app/src/PacketInterpolator.cs"/>
