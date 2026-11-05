@@ -55,6 +55,7 @@ class Program
         }
         HyperColorTests.Run();
         PositionBlurTests.Run();
+        SpringModeTests.Run();
         ExtractLinearTests.Run();
         RgbMeasureApiTests.Run();
         CaptureBackendStartupTests.Run();

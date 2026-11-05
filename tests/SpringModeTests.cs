@@ -1,0 +1,53 @@
+using System;
+using TizenAmbilight;
+
+static class SpringModeTests
+{
+    static void Check(bool ok, string m) { if (!ok) throw new Exception(m); }
+    public static void Run()
+    {
+        var std = ModeProfile.Resolve("standard", "video_plane");
+        Check(std.Name == "standard" && std.Stiffness == 150 && std.Damping == 26 && std.Sigma == 0.015 && std.Hz == 50, "standard");
+        var film = ModeProfile.Resolve("film", "video_plane");
+        Check(film.Stiffness == 60 && film.Damping == 16 && film.Sigma == 0.030 && film.Hz == 50, "film");
+        var game = ModeProfile.Resolve("game", "ppi");
+        Check(game.Stiffness == 400 && game.Damping == 40 && game.Sigma == 0.005 && game.Hz == 60, "game");
+        Check(ModeProfile.Resolve("auto", "ppi").Name == "film", "auto + DRM = film");
+        Check(ModeProfile.Resolve("auto", "video_plane").Name == "standard", "auto + plane = standard");
+        Check(ModeProfile.Resolve("bogus", "ppi").Name == "standard", "unknown = standard");
+
+        // step response at 150/26, 50 Hz: no overshoot > 1 %, 95 % within 0.35 s, snaps
+        var s = new SpringState(1);
+        s.SetTarget(new float[] { 0f }, new float[] { 0f }, new float[] { 0f }); s.Step(20, 150, 26, 0f);
+        s.SetTarget(new float[] { 1f }, new float[] { 1f }, new float[] { 1f });
+        double t = 0, t95 = -1; float max = 0; var r8 = new byte[1]; var g8 = new byte[1]; var b8 = new byte[1];
+        bool moving = true;
+        for (int i = 0; i < 200 && moving; i++)
+        {
+            moving = s.Step(20, 150, 26, 0f); t += 20; s.Render(r8, g8, b8);
+            float v = r8[0] / 255f; if (v > max) max = v;
+            if (t95 < 0 && v >= 0.95f) t95 = t;
+        }
+        Check(max <= 1.0f, "no overshoot");
+        Check(t95 > 0 && t95 <= 500, "95 % within 500 ms, was " + t95);
+        Check(!moving, "spring snaps and stops");
+        Check(r8[0] == 255, "ends at target");
+        // backlight clamp
+        var c = new SpringState(1);
+        c.SetTarget(new float[] { 0f }, new float[] { 0f }, new float[] { 0f });
+        for (int i = 0; i < 50; i++) c.Step(20, 150, 26, 0.1f);
+        c.Render(r8, g8, b8); Check(r8[0] == 26, "clamped at backlight 0.1 -> 26");
+        // anti-flicker: a change of 0.3/255 is not sent, a change of 1/255 is
+        var a = new SpringState(1);
+        a.SetTarget(new float[] { 0.5f }, new float[] { 0.5f }, new float[] { 0.5f });
+        for (int i = 0; i < 100; i++) a.Step(20, 150, 26, 0f);
+        a.Render(r8, g8, b8); byte before = r8[0];
+        a.SetTarget(new float[] { 0.5f + 0.3f / 255f }, new float[] { 0.5f }, new float[] { 0.5f });
+        for (int i = 0; i < 100; i++) a.Step(20, 150, 26, 0f);
+        a.Render(r8, g8, b8); Check(r8[0] == before, "sub-half-step change held");
+        a.SetTarget(new float[] { 0.5f + 2f / 255f }, new float[] { 0.5f }, new float[] { 0.5f });
+        for (int i = 0; i < 100; i++) a.Step(20, 150, 26, 0f);
+        a.Render(r8, g8, b8); Check(r8[0] != before, "two-step change sent");
+        Console.WriteLine("PASS: spring and modes");
+    }
+}

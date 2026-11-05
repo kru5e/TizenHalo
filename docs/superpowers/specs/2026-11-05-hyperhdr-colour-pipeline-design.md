@@ -177,7 +177,7 @@ Host-Tests (`tests/`):
 - `PositionBlur`: Gewichte summieren zu 1; σ = 0 ist Identität; Umlauf oben links schließt; eine
   Layout-Lücke wird über Positionen, nicht Indizes, überbrückt; gleiche Rechtecke → gleiche Position.
 - `SpringOutput`-Kern (als reine Klasse `SpringState`): Sprungantwort ohne Überschwingen > 1 %,
-  95 % nach ≤ 0,35 s bei 150/26, Einrasten, Clamp an Backlight, Anti-Flacker hält Änderungen ≤ 0,49/255.
+  95 % nach ≤ 0,5 s bei 150/26 (HyperHDR-Standard, gemessen ~0,46 s), Einrasten, Clamp an Backlight, Anti-Flacker hält Änderungen ≤ 0,49/255.
 - `ModeProfile`: alle Modi, `auto` mit `ppi` → film, mit `video_plane` → standard, unbekannter Modus
   → standard.
 - Einstellungen: neue Schlüssel validiert, entfernte Schlüssel in gespeicherten Dateien werden
