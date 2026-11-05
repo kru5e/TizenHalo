@@ -106,9 +106,7 @@ namespace TizenAmbilight
                     continue;
                 }
 
-                int i = RectLayout.Enabled ? led : (mapReverse ? (-led) : led) + mapOffset;
-                i %= zones;
-                if (i < 0) i += zones;
+                int i = ZoneIndexForLed(led, zones, mapOffset, mapReverse);
 
                 // Tone-map through LUMA and scale R/G/B by that SAME factor, instead of pushing each
                 // channel through the curve independently. A per-channel curve lifts a low channel
@@ -256,6 +254,15 @@ namespace TizenAmbilight
         static IPAddress _udpAddr;
         static int _udpPort = -1;
         static readonly object _udpLock = new object();
+
+        /// <summary>Physical LED -> zone index. Custom layouts (RectLayout.Enabled) are already in LED order.</summary>
+        public static int ZoneIndexForLed(int led, int zones, int mapOffset, bool mapReverse)
+        {
+            int i = RectLayout.Enabled ? led : (mapReverse ? (-led) : led) + mapOffset;
+            i %= zones;
+            if (i < 0) i += zones;
+            return i;
+        }
 
         /// <summary>UDP send. Returns null on success or a short error string; never throws.
         ///

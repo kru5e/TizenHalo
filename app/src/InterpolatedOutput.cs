@@ -23,7 +23,9 @@ namespace TizenAmbilight {
     if(reset)Wake.Set();
    }
   }
-  public static void Stop(){lock(Gate){active=false;ActualFps=0;Blend.Clear();}Wake.Set();}
+  // Every existing stop path (blackout, release, hold, settings change, shutdown) also stops the
+  // hyperhdr spring output, so no caller has to know which pipeline is active.
+  public static void Stop(){lock(Gate){active=false;ActualFps=0;Blend.Clear();}Wake.Set();SpringOutput.Stop();}
   static void Run(){
    while(true){
     int wait=1000;
