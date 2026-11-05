@@ -87,6 +87,12 @@ namespace TizenAmbilight
             try { Thread.Sleep(200); } catch { }
             Config c = _cfg;
             if (c == null || !CanSend(c)) return;
+            if (c.IdleBehavior != "black")
+            {
+                L("shutdown: release mode, no blackout; WLED restores its own state after its timeout");
+                try { VideoPlaneCapture.Shutdown(); } catch { }
+                return;
+            }
             try
             {
                 string err = WledOutput.SendBlackout(c.WledIp, c.WledPort, c.LedCount);
@@ -111,6 +117,48 @@ namespace TizenAmbilight
         /// <summary>Must stay WELL UNDER the blackout packet's timeout byte (WledOutput
         /// .BlackoutTimeoutSeconds) or WLED un-latches between sends and flashes its own colour.</summary>
         const int BlackoutHoldMs = 1000;
+
+        /// <summary>Fork: idle state for /api/status and /api/ha.</summary>
+        public static volatile string IdleState = "waiting";
+        public static volatile string IdleReason = "starting";
+        static byte[] _lastPayload;
+        static DateTime _lastHoldUtc = DateTime.MinValue;
+        static bool _releasedLogged;
+        /// <summary>Resend interval while holding the last colours: well under the 1 s DRGB timeout.</summary>
+        const int HoldResendMs = 500;
+
+        /// <summary>Remember the last frame sent, so it can be held through short gaps.</summary>
+        static void RememberPayload(Config cfg, byte[] payload)
+        {
+            _lastPayload = payload;
+            IdleState = "sending"; IdleReason = "picture"; _releasedLogged = false;
+        }
+
+        /// <summary>One frame-less iteration: decide via ReleasePolicy and act. Never throws.</summary>
+        static void IdleStep(Config cfg, string reason)
+        {
+            if (!CanSend(cfg) && cfg.OutputEnabled) return;
+            double age = _lastGoodFrameUtc == DateTime.MinValue ? -1 : (DateTime.UtcNow - _lastGoodFrameUtc).TotalMilliseconds;
+            IdleAction a = ReleasePolicy.Decide(cfg.OutputEnabled, age, cfg.IdleBehavior, cfg.ReleaseAfterMs, BlankAfterNoFrameMs);
+            IdleState = ReleasePolicy.StateName(a); IdleReason = reason;
+            switch (a)
+            {
+                case IdleAction.Blackout:
+                    HoldBlackout(cfg, reason + ": strip blanked, holding black (" + cfg.LedCount + " LEDs)");
+                    break;
+                case IdleAction.HoldLast:
+                    if (_lastPayload == null) break;
+                    if ((DateTime.UtcNow - _lastHoldUtc).TotalMilliseconds < HoldResendMs) break;
+                    InterpolatedOutput.Stop();
+                    _lastHoldUtc = DateTime.UtcNow;
+                    WledOutput.Send(cfg.WledIp, cfg.WledPort, _lastPayload);
+                    break;
+                case IdleAction.Release:
+                    InterpolatedOutput.Stop();
+                    if (!_releasedLogged) { L("released strip to WLED: " + reason); _releasedLogged = true; }
+                    break;
+            }
+        }
 
         /// <summary>Mark that a usable frame just arrived. Called from BOTH capture backends: it
         /// previously ran only on the video-plane path, so with captureBackend=file MaybeBlackout()
@@ -187,27 +235,7 @@ namespace TizenAmbilight
         /// exactly once per stall and re-arms automatically when frames return.</summary>
         static void MaybeBlackout(Config cfg, Stats st)
         {
-            if (!CanSend(cfg)) return;
-            if (_lastGoodFrameUtc == DateTime.MinValue) return;
-            double ageMs = (DateTime.UtcNow - _lastGoodFrameUtc).TotalMilliseconds;
-            if (ageMs < BlankAfterNoFrameMs) return;
-
-            // HOLD THE BLACK, do not fire once and stop.
-            //
-            // The blackout datagram carries a TIMEOUT byte: WLED un-latches that many seconds after the
-            // last packet we send, leaves live mode, and reverts to its OWN segment colour - which is
-            // the default WLED ORANGE (255,160,0). Sending a single blackout therefore produced a strip
-            // that went black for about a second and then glowed orange for the entire stall. Observed
-            // live: 46 s of rc=-1 (playback stopped, back to a menu) with the whole ring orange, and
-            // WLED reporting live=False with no source IP - i.e. it was not us driving it at all.
-            //
-            // Re-sending inside the timeout keeps WLED latched to OUR black for as long as the stall
-            // lasts. Cheap: one small UDP packet per second while stalled, and none at all while frames
-            // are flowing.
-            if (_lastBlackoutUtc != DateTime.MinValue &&
-                (DateTime.UtcNow - _lastBlackoutUtc).TotalMilliseconds < BlackoutHoldMs) return;
-
-            HoldBlackout(cfg, "strip blanked: no usable frame for " + (long)ageMs + " ms");
+            IdleStep(cfg, "no usable frame");
         }
     }
 }

@@ -364,7 +364,7 @@ namespace TizenAmbilight
                         InterpolatedOutput.Stop();
                         Config previous=cfg;
                         Config next=ReadConfig();
-                        if(previous.HasWled&&(previous.WledIp!=next.WledIp||previous.WledPort!=next.WledPort||
+                        if(previous.IdleBehavior=="black"&&previous.HasWled&&(previous.WledIp!=next.WledIp||previous.WledPort!=next.WledPort||
                                              previous.LedCount!=next.LedCount||!next.OutputEnabled))
                             WledOutput.SendBlackout(previous.WledIp,previous.WledPort,previous.LedCount);
                         cfg=next; _cfg=cfg; settingsRevision=LocalSettings.Revision;
@@ -384,10 +384,11 @@ namespace TizenAmbilight
                     if(!cfg.OutputEnabled)
                     {
                         InterpolatedOutput.Stop();
-                        if(cfg.HasWled&&(DateTime.UtcNow-_lastBlackoutUtc).TotalMilliseconds>=1000) {
+                        if(cfg.IdleBehavior=="black"&&cfg.HasWled&&(DateTime.UtcNow-_lastBlackoutUtc).TotalMilliseconds>=1000) {
                             WledOutput.SendBlackout(cfg.WledIp,cfg.WledPort,cfg.LedCount);
                             _lastBlackoutUtc=DateTime.UtcNow;
                         }
+                        IdleState="released"; IdleReason="output disabled";
                         PpiCapture.Park();
                         st.LastStatus="LED output disabled in settings";
                         MaybePost(cfg,captureDir,layout,smoothed,st);
@@ -426,8 +427,10 @@ namespace TizenAmbilight
                         // way for the entire standby - a strip glowing orange while the TV is off.
                         // Rate-limited internally, so calling it every iteration is safe.
                         if (!powerWasOff) powerWasOff = true;
-                        HoldBlackout(cfg, "panel on->standby: strip blanked, holding black (" +
-                                          cfg.LedCount + " LEDs)");
+                        if (cfg.IdleBehavior == "black")
+                            HoldBlackout(cfg, "panel on->standby: strip blanked, holding black (" +
+                                              cfg.LedCount + " LEDs)");
+                        else IdleStep(cfg, "panel standby");
                         // ADAPTIVE standby sleep. The first ~20 iterations use the SHORT sleep so a
                         // panel that is merely transitioning (source switch, video closing) resumes
                         // capture within ~0.5 s instead of the old flat 4 s. Only once standby looks
@@ -1100,6 +1103,7 @@ namespace TizenAmbilight
                                                                     cfg.MapOffset, cfg.MapReverse, cfg.LedCount,
                                                                     cfg.CalRed, cfg.CalGreen, cfg.CalBlue, cfg.CalSat,
                                                                     cfg.CalRedTo, cfg.CalGreenTo, cfg.CalBlueTo);
+                        RememberPayload(cfg, payload);
                         if(cfg.Interpolation)InterpolatedOutput.Submit(cfg.WledIp,cfg.WledPort,payload,cfg.OutputFps);
                         else {
                             InterpolatedOutput.Stop();
