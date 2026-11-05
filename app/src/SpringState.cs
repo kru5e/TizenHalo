@@ -29,12 +29,16 @@ namespace TizenAmbilight
             Array.Copy(r, _tr, Count); Array.Copy(g, _tg, Count); Array.Copy(b, _tb, Count);
             if (!_init)
             {
-                Array.Copy(r, _cr, Count); Array.Copy(g, _cg, Count); Array.Copy(b, _cb, Count);
-                Array.Copy(r, _sr, Count); Array.Copy(g, _sg, Count); Array.Copy(b, _sb, Count);
+                for (int i = 0; i < Count; i++)
+                {
+                    _cr[i] = _sr[i] = Clamp01(r[i]); _cg[i] = _sg[i] = Clamp01(g[i]); _cb[i] = _sb[i] = Clamp01(b[i]);
+                }
                 Array.Clear(_vr, 0, Count); Array.Clear(_vg, 0, Count); Array.Clear(_vb, 0, Count);
                 _init = true;
             }
         }
+
+        static float Clamp01(float v) { return float.IsNaN(v) ? 0f : (v < 0f ? 0f : (v > 1f ? 1f : v)); }
 
         static bool StepOne(ref float cur, ref float vel, float target, double k, double d, double dt, float lo)
         {
@@ -53,10 +57,10 @@ namespace TizenAmbilight
             double dt = dtMs / 1000.0; bool moving = false;
             for (int i = 0; i < Count; i++)
             {
-                bool m = StepOne(ref _cr[i], ref _vr[i], Math.Max(_tr[i], backlight), k, d, dt, backlight);
-                m |= StepOne(ref _cg[i], ref _vg[i], Math.Max(_tg[i], backlight), k, d, dt, backlight);
-                m |= StepOne(ref _cb[i], ref _vb[i], Math.Max(_tb[i], backlight), k, d, dt, backlight);
-                if (!m) { _cr[i] = Math.Max(_tr[i], backlight); _cg[i] = Math.Max(_tg[i], backlight); _cb[i] = Math.Max(_tb[i], backlight); _vr[i] = _vg[i] = _vb[i] = 0f; }
+                bool m = StepOne(ref _cr[i], ref _vr[i], Math.Min(1f, Math.Max(_tr[i], backlight)), k, d, dt, backlight);
+                m |= StepOne(ref _cg[i], ref _vg[i], Math.Min(1f, Math.Max(_tg[i], backlight)), k, d, dt, backlight);
+                m |= StepOne(ref _cb[i], ref _vb[i], Math.Min(1f, Math.Max(_tb[i], backlight)), k, d, dt, backlight);
+                if (!m) { _cr[i] = Math.Min(1f, Math.Max(_tr[i], backlight)); _cg[i] = Math.Min(1f, Math.Max(_tg[i], backlight)); _cb[i] = Math.Min(1f, Math.Max(_tb[i], backlight)); _vr[i] = _vg[i] = _vb[i] = 0f; }
                 moving |= m;
             }
             return moving;
