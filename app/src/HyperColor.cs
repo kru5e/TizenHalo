@@ -9,7 +9,16 @@ namespace TizenAmbilight
     {
         public static readonly ushort[] SrgbToLinear16 = BuildDecode();
         static readonly float[] Encode512 = BuildEncode();
-        static float[] _gammaLut; static double _gammaFor = double.NaN;
+        sealed class GammaTable
+        {
+            public readonly double Gamma; public readonly float[] Lut;
+            public GammaTable(double gamma)
+            {
+                Gamma = gamma; Lut = new float[513];
+                for (int i = 0; i <= 512; i++) Lut[i] = (float)Math.Pow(i / 512.0, gamma);
+            }
+        }
+        static volatile GammaTable _gamma;
 
         static ushort[] BuildDecode()
         {
@@ -55,13 +64,10 @@ namespace TizenAmbilight
         public static float Gamma(float v, double gamma)
         {
             if (gamma == 1.0) return v;
-            if (_gammaLut == null || _gammaFor != gamma)
-            {
-                var t = new float[513];
-                for (int i = 0; i <= 512; i++) t[i] = (float)Math.Pow(i / 512.0, gamma);
-                _gammaLut = t; _gammaFor = gamma;
-            }
-            return Lerp(_gammaLut, v);
+            if (v < 0.02f && gamma < 1.0) return v <= 0f ? 0f : (float)Math.Pow(v, gamma);
+            var t = _gamma;
+            if (t == null || t.Gamma != gamma) { t = new GammaTable(gamma); _gamma = t; }
+            return Lerp(t.Lut, v);
         }
 
         static float Clamp01(double v) { return v <= 0 ? 0f : v >= 1 ? 1f : (float)v; }

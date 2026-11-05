@@ -26,6 +26,16 @@ static class HyperColorTests
         r = 0.5f; g = 0.5f; b = 0.5f;
         HyperColor.Process(ref r, ref g, ref b, 1, 1, 1, 1, 0xFF0000, 0x00FF00, 0x0000FF, 2.0, 1.0, 0.0);
         Check(Near(r, 1.0, 1e-6), "gain 2 clamps to 1");
+        r = 0.7f; g = 0.2f; b = 0.1f;
+        HyperColor.Process(ref r, ref g, ref b, 1, 1, 1, 0.0, 0xFF0000, 0x00FF00, 0x0000FF, 1.0, 1.0, 0.0);
+        Check(Near(r, g, 1e-6) && Near(g, b, 1e-6), "calSat 0 collapses to grey");
+        r = 0.4f; g = 0.4f; b = 0.4f;
+        HyperColor.Process(ref r, ref g, ref b, 0.5, 1, 1, 1, 0xFF0000, 0x00FF00, 0x0000FF, 1.0, 1.0, 0.0);
+        Check(Near(r, HyperColor.LinearToSrgb(0.2f), 1e-3) && Near(g, HyperColor.LinearToSrgb(0.4f), 1e-3) && Near(b, HyperColor.LinearToSrgb(0.4f), 1e-3), "calRed 0.5 scales red only, in linear light");
+        r = 0.3f; g = 0.3f; b = 0.3f;
+        HyperColor.Process(ref r, ref g, ref b, 1, 1, 1, 1, 0xFF0000, 0x00FF00, 0x0000FF, 1.0, 1.5, 0.0);
+        Check(Near(r, HyperColor.Gamma(HyperColor.LinearToSrgb(0.3f), 1.5), 1e-3), "gamma applied inside Process");
+        Check(Near(HyperColor.Gamma(0.001f, 0.5), Math.Sqrt(0.001), 1e-4), "gamma < 1 exact near black");
         Console.WriteLine("PASS: hyper colour");
     }
 }
