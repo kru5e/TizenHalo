@@ -411,6 +411,79 @@ namespace TizenAmbilight
             }
             return outCols;
         }
+
+        static LinearZones _linScratch;
+
+        /// <summary>HyperHDR "advanced" mean: per sampled pixel BT.709 limited-range YUV → R'G'B'
+        /// (integer, inline — no per-pixel call), three table lookups to linear light, summed per zone.
+        /// SDR only; HDR uses ExtractYuv + LinearZones.FromBytes (see plan ruling). Result is a shared
+        /// scratch object, consumed within the same iteration.</summary>
+        public LinearZones ExtractLinear(byte[] y, byte[] c, int width, int height,
+                                         int yStride = 0, int cStride = 0, int sample = 1,
+                                         int activeTop = 0, int activeBottom = -1,
+                                         int activeLeft = 0, int activeRight = -1)
+        {
+            if (sample < 1) sample = 1;
+            if (yStride <= 0) yStride = width;
+            if (cStride <= 0) cStride = width;
+            if (activeBottom < 0) activeBottom = height;
+            if (activeRight < 0) activeRight = width;
+            if (activeTop < 0) activeTop = 0;
+            if (activeBottom > height) activeBottom = height;
+            if (activeTop > activeBottom) activeTop = activeBottom;
+            if (_linScratch == null || _linScratch.Count != Zones.Length) _linScratch = new LinearZones(Zones.Length);
+            LinearZones outCols = _linScratch;
+            ushort[] lut = HyperColor.SrgbToLinear16;
+
+            for (int z = 0; z < Zones.Length; z++)
+            {
+                Zone zn = Zones[z];
+                int x0 = Math.Max(0, Math.Min(zn.X0, width));
+                int x1 = Math.Max(x0, Math.Min(zn.X1, width));
+                int bandW = x1 - x0;
+                if (zn.Edge == "left") { x0 = activeLeft; x1 = Math.Min(activeRight, activeLeft + bandW); }
+                else if (zn.Edge == "right") { x1 = activeRight; x0 = Math.Max(activeLeft, activeRight - bandW); }
+                else { if (x0 < activeLeft) x0 = activeLeft; if (x1 > activeRight) x1 = activeRight; }
+                if (x1 <= x0) x0 = Math.Max(0, x1 - 1);
+                int y0, y1, bandH = zn.Y1 - zn.Y0;
+                if (zn.Edge == "top") { y0 = activeTop; y1 = Math.Min(activeBottom, activeTop + bandH); }
+                else if (zn.Edge == "bottom") { y1 = activeBottom; y0 = Math.Max(activeTop, activeBottom - bandH); }
+                else
+                {
+                    int activeH = activeBottom - activeTop; if (activeH <= 0) activeH = height;
+                    y0 = activeTop + (int)Math.Round((double)zn.Y0 / height * activeH);
+                    y1 = activeTop + (int)Math.Round((double)zn.Y1 / height * activeH);
+                    if (y1 <= y0) y1 = y0 + 1;
+                }
+                y0 = Math.Max(0, Math.Min(y0, height));
+                y1 = Math.Max(y0, Math.Min(y1, height));
+
+                long sr = 0, sg = 0, sb = 0, n = 0;
+                for (int row = y0; row < y1; row += sample)
+                {
+                    int yRow = row * yStride, cRow = (row >> 1) * cStride;
+                    for (int x = x0; x < x1; x += sample)
+                    {
+                        int yi = yRow + x;
+                        if (yi < 0) continue;
+                        if (yi >= y.Length) break;
+                        int ci = cRow + ((x >> 1) << 1);
+                        if (ci + 1 >= c.Length) break;
+                        // BT.709 limited range, fixed point x1024: 1.164, 1.793, 0.213, 0.533, 2.112
+                        int Y = (y[yi] - 16) * 1192, U = c[ci] - 128, V = c[ci + 1] - 128;
+                        int R = (Y + 1836 * V) >> 10, G = (Y - 218 * U - 546 * V) >> 10, B = (Y + 2163 * U) >> 10;
+                        if (R < 0) R = 0; else if (R > 255) R = 255;
+                        if (G < 0) G = 0; else if (G > 255) G = 255;
+                        if (B < 0) B = 0; else if (B > 255) B = 255;
+                        sr += lut[R]; sg += lut[G]; sb += lut[B]; n++;
+                    }
+                }
+                if (n == 0) { outCols.R[z] = outCols.G[z] = outCols.B[z] = 0f; continue; }
+                float inv = 1f / (n * 65535f);
+                outCols.R[z] = sr * inv; outCols.G[z] = sg * inv; outCols.B[z] = sb * inv;
+            }
+            return outCols;
+        }
     }
 
     public static class Colors

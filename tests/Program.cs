@@ -54,6 +54,7 @@ class Program
             return;
         }
         HyperColorTests.Run();
+        ExtractLinearTests.Run();
         RgbMeasureApiTests.Run();
         CaptureBackendStartupTests.Run();
         VideoPlaneAbiTests.Run();
