@@ -53,6 +53,7 @@ class Program
             System.Threading.Thread.Sleep(System.Threading.Timeout.Infinite);
             return;
         }
+        HyperColorTests.Run();
         RgbMeasureApiTests.Run();
         CaptureBackendStartupTests.Run();
         VideoPlaneAbiTests.Run();

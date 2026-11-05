@@ -21,4 +21,4 @@
 <Compile Include="../app/src/CaptureTrace.cs"/>
 <Compile Include="../app/src/TraceFrameMarker.cs"/>
 <Compile Include="../launcher/QrPng.cs"/>
-<Compile Include="../app/src/PngDecoder.cs"/><Compile Include="../app/src/RectLayout.cs"/><Compile Include="../app/src/ZoneEngine.cs"/><Compile Include="../app/src/VideoPlaneCapture.cs"/><Compile Include="../app/src/WledOutput.cs"/><Compile Include="../app/src/HaApi.cs"/></ItemGroup></Project>
+<Compile Include="../app/src/PngDecoder.cs"/><Compile Include="../app/src/RectLayout.cs"/><Compile Include="../app/src/ZoneEngine.cs"/><Compile Include="../app/src/VideoPlaneCapture.cs"/><Compile Include="../app/src/WledOutput.cs"/><Compile Include="../app/src/HaApi.cs"/><Compile Include="../app/src/HyperColor.cs"/></ItemGroup></Project>
