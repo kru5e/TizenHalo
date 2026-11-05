@@ -84,6 +84,8 @@ namespace TizenAmbilight
                 {"capture_profile",CaptureProfile.Current.Describe()},
                 {"requested_resolution",VideoPlaneCapture.ReqW+"x"+VideoPlaneCapture.ReqH},
                 {"capture_method_error",VideoPlaneCapture.SelectionError}
+                ,{"idle_state",IdleState},{"idle_reason",IdleReason},
+                {"source",IdleState=="sending"?(cfg.CaptureBackend==PpiCapture.BackendName||_ppiAuto?"ppi":"video_plane"):"none"}
             };
             if (st.Window.Elapsed.TotalSeconds < cfg.StatsIntervalSec) return;
 

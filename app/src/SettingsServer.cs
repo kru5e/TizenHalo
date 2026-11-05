@@ -132,7 +132,9 @@ namespace TizenAmbilight
                         status["settings_error"]=LocalSettings.Error;
                         Reply(stream,200,Json.ToJson(status)); return;
                     }
-                    if(request[0]=="POST"&&(path=="/api/settings"||path=="/api/layout"||path=="/api/preview"))
+                    if(request[0]=="GET"&&path=="/api/ha")
+                    { Reply(stream,200,Json.ToJson(HaApi.Status(LocalSettings.LiveStatus,LocalSettings.Snapshot()))); return; }
+                    if(request[0]=="POST"&&(path=="/api/settings"||path=="/api/layout"||path=="/api/preview"||path=="/api/ha"))
                     {
                         string length,type;
                         int n;
@@ -152,6 +154,10 @@ namespace TizenAmbilight
                             var now=LocalSettings.Snapshot();
                             bool lights=(bool)now["outputEnabled"]&&((string)now["wledIp"]).Length>0;
                             Reply(stream,200,Json.ToJson(new Dictionary<string,object>{{"ok",true},{"lights",lights}}));return;
+                        }
+                        if(path=="/api/ha") {
+                            LocalSettings.Save(HaApi.ToPatch(ConfigFile.ParseDocument(json) as Dictionary<string,object>));
+                            Reply(stream,200,Json.ToJson(HaApi.Status(LocalSettings.LiveStatus,LocalSettings.Snapshot())));return;
                         }
                         if(path=="/api/layout") {
                             var doc=CustomLayout.Parse(json);

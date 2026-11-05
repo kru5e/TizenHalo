@@ -1,0 +1,50 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace TizenAmbilight
+{
+    /// <summary>Stable, small contract for Home Assistant. Kept apart from /api/status so diagnostic
+    /// changes never break the HA configuration.</summary>
+    public static class HaApi
+    {
+        static object Get(Dictionary<string, object> d, string k, object dflt)
+        { object v; return d != null && d.TryGetValue(k, out v) && v != null ? v : dflt; }
+
+        public static Dictionary<string, object> Status(Dictionary<string, object> live, Dictionary<string, object> settings)
+        {
+            double gain = Convert.ToDouble(Get(settings, "gain", 1.0), CultureInfo.InvariantCulture);
+            return new Dictionary<string, object> {
+                {"state", Convert.ToString(Get(live, "idle_state", "waiting"), CultureInfo.InvariantCulture)},
+                {"reason", Convert.ToString(Get(live, "idle_reason", ""), CultureInfo.InvariantCulture)},
+                {"source", Convert.ToString(Get(live, "source", "none"), CultureInfo.InvariantCulture)},
+                {"capture_fps", Math.Round(Convert.ToDouble(Get(live, "fps", 0.0), CultureInfo.InvariantCulture), 1)},
+                {"output_enabled", Convert.ToBoolean(Get(settings, "outputEnabled", true), CultureInfo.InvariantCulture)},
+                {"brightness", (int)Math.Round(gain * 100)}
+            };
+        }
+
+        public static Dictionary<string, object> ToPatch(Dictionary<string, object> body)
+        {
+            if (body == null || body.Count == 0) throw new ArgumentException("Send output_enabled and/or brightness");
+            var patch = new Dictionary<string, object>();
+            foreach (var kv in body)
+            {
+                if (kv.Key == "output_enabled")
+                {
+                    if (!(kv.Value is bool)) throw new ArgumentException("output_enabled: true or false");
+                    patch["outputEnabled"] = kv.Value;
+                }
+                else if (kv.Key == "brightness")
+                {
+                    if (kv.Value is string || kv.Value is bool || kv.Value == null) throw new ArgumentException("brightness: number required");
+                    double b = Convert.ToDouble(kv.Value, CultureInfo.InvariantCulture);
+                    if (double.IsNaN(b) || b < 10 || b > 200) throw new ArgumentException("brightness: 10 to 200");
+                    patch["gain"] = b / 100.0;
+                }
+                else throw new ArgumentException("Unknown field: " + kv.Key);
+            }
+            return patch;
+        }
+    }
+}
