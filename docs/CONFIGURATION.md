@@ -61,7 +61,6 @@ value is used. Invalid values in `config.json` are ignored one by one and the de
 | `standard` | 150 | 26 | 0.015 | 50 Hz |
 | `game` | 400 | 40 | 0.005 | 60 Hz |
 
-
 ### Capture methods
 
 | `captureMethod` | Label | Notes |

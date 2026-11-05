@@ -71,7 +71,7 @@ namespace TizenAmbilight
                 {"version",Version},{"status",st.LastStatus},{"capture_ok",st.CaptureOk},
                 {"capture_fail",st.CaptureFail},{"sent",st.SendOk+InterpolatedOutput.Sent+SpringOutput.Sent},{"paused",_capturePaused},
                 {"hdr_mode",cfg.HdrMode},{"hdr_detected",HdrProbe.Description},{"hdr_error",HdrProbe.Error},
-                {"interpolation",cfg.Interpolation},{"output_fps",cfg.Interpolation?InterpolatedOutput.ActualFps:0},{"interpolation_sent",InterpolatedOutput.Sent},{"interpolation_failed",InterpolatedOutput.Failed},{"spring_failed",SpringOutput.Failed},{"pacing",FramePacer.Backend},{"sleep_managed_ms",FramePacer.ManagedSleep1Ms},
+                {"interpolation",cfg.Interpolation},{"output_fps",cfg.Interpolation?InterpolatedOutput.ActualFps:0},{"interpolation_sent",InterpolatedOutput.Sent},{"interpolation_failed",InterpolatedOutput.Failed},{"spring_failed",SpringOutput.Failed},{"spring_error",SpringOutput.LastError??""},{"pacing",FramePacer.Backend},{"sleep_managed_ms",FramePacer.ManagedSleep1Ms},
                 {"sleep_precise_ms",FramePacer.PreciseSleep1Ms},
                 {"fps",st.Window.Elapsed.TotalSeconds>0?st.WindowFrames/st.Window.Elapsed.TotalSeconds:0},
                 {"resolution",st.LastDims},{"output_enabled",cfg.OutputEnabled}
