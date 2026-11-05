@@ -471,7 +471,7 @@ namespace TizenAmbilight
                         if (ci + 1 >= c.Length) break;
                         // BT.709 limited range, fixed point x1024: 1.164, 1.793, 0.213, 0.533, 2.112
                         int Y = (y[yi] - 16) * 1192, U = c[ci] - 128, V = c[ci + 1] - 128;
-                        int R = (Y + 1836 * V) >> 10, G = (Y - 218 * U - 546 * V) >> 10, B = (Y + 2163 * U) >> 10;
+                        int R = (Y + 1836 * V + 512) >> 10, G = (Y - 218 * U - 546 * V + 512) >> 10, B = (Y + 2163 * U + 512) >> 10;
                         if (R < 0) R = 0; else if (R > 255) R = 255;
                         if (G < 0) G = 0; else if (G > 255) G = 255;
                         if (B < 0) B = 0; else if (B > 255) B = 255;
