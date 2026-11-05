@@ -42,10 +42,16 @@ Bei `release`:
 - Gründe für „kein brauchbares Bild“: Panel im Standby, kein Videobild (Home-Screen, Menü ohne
   Video), wiederholte Aufnahmefehler, Ausgabe per Einstellung oder HA abgeschaltet
   (`outputEnabled = false`).
-- Nach `BlankAfterNoFrameMs` ohne brauchbares Bild sendet der Dienst **keine Pakete mehr**: kein
+- Neue Einstellung `releaseAfterMs` (Standard 5000, Bereich 1000–60000). Bis dahin hält der
+  Dienst die letzten Farben (er sendet das letzte Bild weiter, damit WLED nicht schon nach dem
+  1-s-Timeout zurückspringt). Kurze Aussetzer wie ein Szenenwechsel, ein App-Wechsel oder ein
+  kurzes Menü lassen den Streifen also nicht auf das Preset flackern.
+- Nach `releaseAfterMs` ohne brauchbares Bild sendet der Dienst **keine Pakete mehr**: kein
   Blackout-Paket, kein Nachsenden von Schwarz, die Interpolation stoppt. WLED verlässt den
   Echtzeitmodus nach dem Timeout-Byte (`wledTimeout`, 1 s) und stellt seinen vorherigen Zustand
-  wieder her.
+  wieder her. Gesamt also etwa 6 s bis zum Preset.
+- Ausnahme: Wird die Ausgabe abgeschaltet (`outputEnabled = false`, auch aus HA), gibt der Dienst
+  sofort frei, ohne die 5 s zu warten.
 - Beim Beenden des Dienstes (Terminate/Shutdown) gilt dasselbe: nichts mehr senden statt
   Blackout. Das Timeout-Byte sorgt dafür, dass der Streifen nie auf einer Farbe hängen bleibt.
 - Sobald wieder ein brauchbares Bild kommt, sendet der Dienst sofort wieder und übernimmt WLED.
@@ -145,14 +151,17 @@ stehen keine IPs, Hostnamen oder Zertifikate (`.gitignore` deckt `*.p12`, `profi
 Host-Tests (`tests/LayoutTests.csproj`, `build.sh`):
 
 - Freigabe-Logik als reine Zustandsfunktion: Eingaben (Zeit seit letztem Bild, Standby,
-  `outputEnabled`, `idleBehavior`) → Aktion (`send`, `release`, `blackout`). Fälle für beide Modi.
+  `outputEnabled`, `idleBehavior`, `releaseAfterMs`) → Aktion (`send`, `hold`, `release`,
+  `blackout`). Fälle für beide Modi, inklusive der Grenze bei genau `releaseAfterMs` und der
+  sofortigen Freigabe bei `outputEnabled = false`.
 - `settlingMs` → `alpha` für mehrere `dt`, inklusive Grenzen.
 - `/api/ha`-Parser: gültige und ungültige Körper.
 
 Auf dem TV (manuell, Ergebnis in `docs/DEVICES.md`):
 
 1. Video läuft → WLED `live: true`, Quelle TV.
-2. Home-Screen / Standby → nach ≤ 2,5 s `live: false`, WLED zeigt sein Preset.
+2. Home-Screen / Standby → während der ersten 5 s bleiben die letzten Farben, nach ≤ 7 s
+   `live: false`, WLED zeigt sein Preset.
 3. Netflix → Ersatz über Messpunkte, `source: ppi`.
 4. Film mit Balken → obere/untere LEDs folgen dem Bild, nicht den Balken.
 5. HA: Schalter aus → Freigabe; Helligkeit ändert sich sichtbar.
