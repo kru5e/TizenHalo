@@ -18,6 +18,15 @@ static class ReleasePolicyTests
         Check(ReleasePolicy.Decide(true, -1, "black", 5000, 1100) == IdleAction.Wait, "black: never blank before a first frame");
         Check(ReleasePolicy.Decide(false, 10, "black", 5000, 1100) == IdleAction.Blackout, "black: output off blanks");
         Check(ReleasePolicy.StateName(IdleAction.Release) == "released", "state name");
+        Check(ReleasePolicy.HoldTimeoutSeconds(4500) == 4, "timeout capped at 4");
+        Check(ReleasePolicy.HoldTimeoutSeconds(2500) == 3, "timeout rounds up");
+        Check(ReleasePolicy.HoldTimeoutSeconds(1) == 1, "timeout min 1 (1 ms)");
+        Check(ReleasePolicy.HoldTimeoutSeconds(0) == 1, "timeout min 1 (0)");
+        Check(ReleasePolicy.HoldTimeoutSeconds(-50) == 1, "timeout min 1 (negative)");
+        Check(ReleasePolicy.HoldTimeoutSeconds(10000) == 4, "timeout capped at 4 (10 s)");
+        Check(ReleasePolicy.StateName(IdleAction.HoldLast) == "holding", "state holding");
+        Check(ReleasePolicy.StateName(IdleAction.Wait) == "waiting", "state waiting");
+        Check(ReleasePolicy.StateName(IdleAction.Blackout) == "blanked", "state blanked");
         Console.WriteLine("PASS: release policy");
     }
 }

@@ -124,13 +124,14 @@ namespace TizenAmbilight
         static byte[] _lastPayload;
         static DateTime _lastHoldUtc = DateTime.MinValue;
         static bool _releasedLogged;
-        /// <summary>Resend interval while holding the last colours: well under the 1 s DRGB timeout.</summary>
+        /// <summary>Resend interval while holding the last colours. The timeout byte of held frames
+        /// (ReleasePolicy.HoldTimeoutSeconds, up to 4 s) covers backoff gaps between iterations.</summary>
         const int HoldResendMs = 500;
 
         /// <summary>Remember the last frame sent, so it can be held through short gaps.</summary>
         static void RememberPayload(Config cfg, byte[] payload)
         {
-            _lastPayload = payload;
+            _lastPayload = (byte[])payload.Clone();   // BuildDrgbMapped reuses its buffer
             IdleState = "sending"; IdleReason = "picture"; _releasedLogged = false;
         }
 
@@ -139,6 +140,9 @@ namespace TizenAmbilight
         {
             if (!CanSend(cfg) && cfg.OutputEnabled) return;
             double age = _lastGoodFrameUtc == DateTime.MinValue ? -1 : (DateTime.UtcNow - _lastGoodFrameUtc).TotalMilliseconds;
+            // Interpolation self-holds the last frame for 1100 ms: do not Stop() it (that would clear the
+            // blend and make a short capture stutter step visibly) nor flap the state.
+            if (cfg.IdleBehavior != "black" && cfg.OutputEnabled && cfg.Interpolation && age >= 0 && age < 1000) return;
             IdleAction a = ReleasePolicy.Decide(cfg.OutputEnabled, age, cfg.IdleBehavior, cfg.ReleaseAfterMs, BlankAfterNoFrameMs);
             IdleState = ReleasePolicy.StateName(a); IdleReason = reason;
             switch (a)
@@ -151,7 +155,9 @@ namespace TizenAmbilight
                     if ((DateTime.UtcNow - _lastHoldUtc).TotalMilliseconds < HoldResendMs) break;
                     InterpolatedOutput.Stop();
                     _lastHoldUtc = DateTime.UtcNow;
-                    WledOutput.Send(cfg.WledIp, cfg.WledPort, _lastPayload);
+                    byte[] held = (byte[])_lastPayload.Clone();
+                    if (held.Length > 1) held[1] = ReleasePolicy.HoldTimeoutSeconds(cfg.ReleaseAfterMs - age);
+                    WledOutput.Send(cfg.WledIp, cfg.WledPort, held);
                     break;
                 case IdleAction.Release:
                     InterpolatedOutput.Stop();

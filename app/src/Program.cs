@@ -388,7 +388,7 @@ namespace TizenAmbilight
                             WledOutput.SendBlackout(cfg.WledIp,cfg.WledPort,cfg.LedCount);
                             _lastBlackoutUtc=DateTime.UtcNow;
                         }
-                        IdleState="released"; IdleReason="output disabled";
+                        IdleState=cfg.IdleBehavior=="black"?"blanked":"released"; IdleReason="output disabled";
                         PpiCapture.Park();
                         st.LastStatus="LED output disabled in settings";
                         MaybePost(cfg,captureDir,layout,smoothed,st);
@@ -496,6 +496,7 @@ namespace TizenAmbilight
                             bool ppiIdle = PpiCapture.Park();
                             st.LastStatus = ppiIdle ? "paused by control channel (no capture calls)"
                                                     : "pausing: ppi sampler still inside a native call";
+                            IdleState="paused"; IdleReason="paused by control channel";
                             MaybePost(cfg, captureDir, layout, smoothed, st);
                             Thread.Sleep(1000);
                             continue;

@@ -1,3 +1,5 @@
+using System;
+
 namespace TizenAmbilight
 {
     public enum IdleAction { Wait, HoldLast, Release, Blackout }
@@ -16,6 +18,13 @@ namespace TizenAmbilight
             if (msSinceGoodFrame < 0) return black ? IdleAction.Wait : IdleAction.Release;
             if (black) return msSinceGoodFrame >= blankAfterMs ? IdleAction.Blackout : IdleAction.Wait;
             return msSinceGoodFrame >= releaseAfterMs ? IdleAction.Release : IdleAction.HoldLast;
+        }
+
+        /// <summary>DRGB timeout byte for a held frame: covers the remaining hold, capped at 4 s so
+        /// capture-failure backoff gaps (up to 2 s, standby 3 s) never let WLED drop live mode.</summary>
+        public static byte HoldTimeoutSeconds(double remainingHoldMs)
+        {
+            return (byte)Math.Max(1, Math.Min(4, (int)Math.Ceiling(remainingHoldMs / 1000.0)));
         }
 
         public static string StateName(IdleAction a)
