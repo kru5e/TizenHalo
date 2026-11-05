@@ -35,9 +35,18 @@ namespace TizenAmbilight
                 {"adaptiveGamma",false},{"bars",true},{"barRows",true},{"barThresh",18},{"barTest",0},
                 {"punch",0},{"enableLegacyControl",false},
                 {"idleBehavior","release"},{"releaseAfterMs",5000},
-                {"settlingMs",0},{"settlingFastMs",0},
-                {"antiFlickerStep",0},{"antiFlickerTimeoutMs",250}
+                {"pipeline","hyperhdr"},{"mode","auto"},{"hyperGamma",1.5},{"backlight",0.0039}
             };
+        }
+
+        /// <summary>Keys that existed in earlier fork versions. A saved file may still hold them; they are
+        /// dropped before the merge, because MergeAndValidate rejects unknown keys and Initialize would then
+        /// discard ALL saved settings (including the layout).</summary>
+        public static readonly string[] RemovedKeys = { "settlingMs", "settlingFastMs", "antiFlickerStep", "antiFlickerTimeoutMs" };
+        public static void StripRemoved(Dictionary<string,object> saved)
+        {
+            if (saved == null) return;
+            foreach (string k in RemovedKeys) saved.Remove(k);
         }
         public static void Initialize(string directory)
         {
@@ -53,6 +62,7 @@ namespace TizenAmbilight
                         // A package-profile change replaces only an incompatible method;
                         // retain the owner's saved WLED, colors and custom layout.
                         CaptureProfile.Current.NormalizeSaved(saved);
+                        StripRemoved(saved);
                         _values=MergeAndValidate(_values,saved);
                     }
                     catch(Exception e) { Error="Saved settings are invalid: "+e.Message; }
@@ -121,10 +131,9 @@ namespace TizenAmbilight
             {"calRed",new[]{0d,2}},{"calGreen",new[]{0d,2}},{"calBlue",new[]{0d,2}},{"calSat",new[]{0d,3}},
             {"gain",new[]{.1,2}},{"gamma",new[]{1d,3}},{"black",new[]{0d,60}},
             {"barThresh",new[]{17d,40}},{"barTest",new[]{0d,2}},{"punch",new[]{0d,1}}
-            ,{"releaseAfterMs",new[]{1000d,60000}},{"settlingMs",new[]{0d,2000}},{"settlingFastMs",new[]{0d,500}},
-            {"antiFlickerStep",new[]{0d,20}},{"antiFlickerTimeoutMs",new[]{0d,2000}}
+            ,{"releaseAfterMs",new[]{1000d,60000}},{"hyperGamma",new[]{.5,3}},{"backlight",new[]{0d,.1}}
         };
-        static readonly HashSet<string> Integers=new HashSet<string>{"wledPort","ledCount","mapOffset","outputFps","targetFps","captureWidth","captureHeight","ledsTop","ledsRight","ledsBottom","ledsLeft","barThresh","barTest","releaseAfterMs","settlingMs","settlingFastMs","antiFlickerStep","antiFlickerTimeoutMs"};
+        static readonly HashSet<string> Integers=new HashSet<string>{"wledPort","ledCount","mapOffset","outputFps","targetFps","captureWidth","captureHeight","ledsTop","ledsRight","ledsBottom","ledsLeft","barThresh","barTest","releaseAfterMs"};
         static readonly HashSet<string> Booleans=new HashSet<string>{"interpolation","customLayout","manualSides","mapReverse","outputEnabled","precisePacing","adaptiveGamma","bars","barRows","enableLegacyControl"};
         public static Dictionary<string,object> MergeAndValidate(Dictionary<string,object> current,Dictionary<string,object> patch)
         {
@@ -170,6 +179,18 @@ namespace TizenAmbilight
                     string mode=kv.Value as string;
                     if(mode!="release"&&mode!="black") throw new ArgumentException("idleBehavior: use release or black");
                     next[kv.Key]=mode;
+                }
+                else if(kv.Key=="pipeline")
+                {
+                    string v=kv.Value as string;
+                    if(v!="hyperhdr"&&v!="classic") throw new ArgumentException("pipeline: use hyperhdr or classic");
+                    next[kv.Key]=v;
+                }
+                else if(kv.Key=="mode")
+                {
+                    string v=kv.Value as string;
+                    if(v!="auto"&&v!="film"&&v!="standard"&&v!="game") throw new ArgumentException("mode: use auto, film, standard or game");
+                    next[kv.Key]=v;
                 }
                 else if(kv.Key=="captureMethod") {
                     if(!CaptureProfile.Current.AllowsMethod(kv.Value as string))throw new ArgumentException("Capture method unavailable in this package profile");
