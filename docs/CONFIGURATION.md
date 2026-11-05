@@ -48,6 +48,19 @@ value is used. Invalid values in `config.json` are ignored one by one and the de
 | `captureWidth`, `captureHeight` | `960`, `540` | even, up to 1280 × 720 | Size requested from the firmware. The normal paths return at most 720 × 576. |
 | `precisePacing` | `true` | | Use a precise sleep between captures. |
 | `punch` | `0` | 0–1 | Short brightness boost on hard cuts. |
+| `pipeline` | `hyperhdr` | `hyperhdr`, `classic` | Colour processing. `hyperhdr`: linear-light mean, per-channel gamma, backlight floor and spring smoothing. `classic`: the v1.2.0 behaviour. |
+| `mode` | `auto` | `auto`, `film`, `standard`, `game` | Spring profile for `hyperhdr`. `auto` uses `film` for streaming apps (`ppi` source) and `standard` otherwise. |
+| `hyperGamma` | `1.5` | 0.5–3 | Gamma of the `hyperhdr` pipeline. |
+| `backlight` | `0.0039` | 0–0.1 | Minimum LED level (0–1) so the strip never goes fully dark. 0 = off. |
+
+### Modes
+
+| Mode | Stiffness | Damping | Blur sigma | Output rate |
+|---|---|---|---|---|
+| `film` | 60 | 16 | 0.030 | 50 Hz |
+| `standard` | 150 | 26 | 0.015 | 50 Hz |
+| `game` | 400 | 40 | 0.005 | 60 Hz |
+
 
 ### Capture methods
 
@@ -73,8 +86,11 @@ Measurements are in [TECHNICAL.md](TECHNICAL.md#capture-rate).
 | `capture_fps` | Current captures per second. |
 | `output_enabled` | `true` while ambilight output is on. |
 | `brightness` | 10–200, equal to `gain` × 100. |
+| `pipeline` | `hyperhdr` or `classic`. |
+| `mode` | Selected mode: `auto`, `film`, `standard` or `game`. |
+| `active_mode` | Mode in use right now (empty with `classic`). |
 
-`POST /api/ha` with a JSON body sets `output_enabled` (boolean) and/or `brightness` (10–200). Both fields are optional.
+`POST /api/ha` with a JSON body sets `output_enabled` (boolean), `brightness` (10–200), `mode` (`auto`, `film`, `standard`, `game`) and/or `pipeline` (`hyperhdr`, `classic`). All fields are optional.
 
 - POST needs `Content-Type: application/json`.
 - The request `Host` must be the TV's IP address or `localhost`; hostnames are refused.

@@ -15,12 +15,14 @@ namespace TizenAmbilight
         static readonly SpringState State = new SpringState(1);
         static Thread worker; static bool active; static string ip; static int port, ledCount, mapOffset; static bool mapReverse;
         static byte timeout; static ModeProfile profile; static float floor;
-        static double updated, lastTick, meterStart; static long meterCount, sent;
+        static double updated, lastTick, meterStart; static long meterCount, sent, failed;
         static byte[] r8 = new byte[1], g8 = new byte[1], b8 = new byte[1];
         static volatile byte[] _last;
         public static bool Active { get { lock (Gate) return active; } }
         public static double ActualFps { get; private set; }
         public static long Sent { get { return Interlocked.Read(ref sent); } }
+        public static long Failed { get { return Interlocked.Read(ref failed); } }
+        public static string LastError { get; private set; }
         public static byte[] LastPacket { get { var p = _last; return p == null ? null : (byte[])p.Clone(); } }
         public static string ActiveMode { get { var p = profile; return p == null ? "" : p.Name; } }
 
@@ -40,7 +42,7 @@ namespace TizenAmbilight
             }
         }
 
-        public static void Stop() { lock (Gate) { active = false; ActualFps = 0; State.Reset(); } Wake.Set(); }
+        public static void Stop() { lock (Gate) { active = false; ActualFps = 0; State.Reset(); _last = null; } Wake.Set(); }
 
         static void Run()
         {
@@ -66,7 +68,8 @@ namespace TizenAmbilight
                             int i = WledOutput.ZoneIndexForLed(led, zones, mapOffset, mapReverse);
                             p[o] = r8[i]; p[o + 1] = g8[i]; p[o + 2] = b8[i];
                         }
-                        if (WledOutput.Send(ip, port, p) == null) { Interlocked.Increment(ref sent); meterCount++; _last = p; }
+                        LastError = WledOutput.Send(ip, port, p);
+                        if (LastError == null) { Interlocked.Increment(ref sent); meterCount++; _last = p; } else Interlocked.Increment(ref failed);
                         double elapsed = now - meterStart; if (elapsed >= 1000) { ActualFps = meterCount * 1000 / elapsed; meterCount = 0; meterStart = now; }
                         wait = Math.Max(1, (int)Math.Round(1000.0 / Math.Max(1, profile.Hz)));
                     }

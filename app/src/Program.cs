@@ -377,7 +377,7 @@ namespace TizenAmbilight
                         if(previous.IdleBehavior=="black"&&previous.HasWled&&(previous.WledIp!=next.WledIp||previous.WledPort!=next.WledPort||
                                              previous.LedCount!=next.LedCount||!next.OutputEnabled))
                             WledOutput.SendBlackout(previous.WledIp,previous.WledPort,previous.LedCount);
-                        cfg=next; _cfg=cfg; settingsRevision=LocalSettings.Revision; ForgetPayload();
+                        cfg=next; _cfg=cfg; settingsRevision=LocalSettings.Revision; ForgetPayload(); LinearStride=0;
                         layout=null; smoothed=null;
                         barTop=barLeft=0;barBottom=barRight=-1;candCount=candCountX=0;
                         st.Window.Restart();st.WindowFrames=0;

@@ -18,6 +18,9 @@ namespace TizenAmbilight
                 {"state", Convert.ToString(Get(live, "idle_state", "waiting"), CultureInfo.InvariantCulture)},
                 {"reason", Convert.ToString(Get(live, "idle_reason", ""), CultureInfo.InvariantCulture)},
                 {"source", Convert.ToString(Get(live, "source", "none"), CultureInfo.InvariantCulture)},
+                {"pipeline", Convert.ToString(Get(settings, "pipeline", "hyperhdr"), CultureInfo.InvariantCulture)},
+                {"mode", Convert.ToString(Get(settings, "mode", "auto"), CultureInfo.InvariantCulture)},
+                {"active_mode", Convert.ToString(Get(live, "active_mode", ""), CultureInfo.InvariantCulture)},
                 {"capture_fps", Math.Round(Convert.ToDouble(Get(live, "fps", 0.0), CultureInfo.InvariantCulture), 1)},
                 {"output_enabled", Convert.ToBoolean(Get(settings, "outputEnabled", true), CultureInfo.InvariantCulture)},
                 {"brightness", (int)Math.Round(gain * 100)}
@@ -41,6 +44,18 @@ namespace TizenAmbilight
                     double b = Convert.ToDouble(kv.Value, CultureInfo.InvariantCulture);
                     if (double.IsNaN(b) || b < 10 || b > 200) throw new ArgumentException("brightness: 10 to 200");
                     patch["gain"] = b / 100.0;
+                }
+                else if (kv.Key == "mode")
+                {
+                    string v = kv.Value as string;
+                    if (v != "auto" && v != "film" && v != "standard" && v != "game") throw new ArgumentException("mode: auto, film, standard or game");
+                    patch["mode"] = v;
+                }
+                else if (kv.Key == "pipeline")
+                {
+                    string v = kv.Value as string;
+                    if (v != "hyperhdr" && v != "classic") throw new ArgumentException("pipeline: hyperhdr or classic");
+                    patch["pipeline"] = v;
                 }
                 else throw new ArgumentException("Unknown field: " + kv.Key);
             }

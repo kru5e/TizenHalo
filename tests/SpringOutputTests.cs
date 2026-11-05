@@ -28,6 +28,7 @@ static class SpringOutputTests
             System.Threading.Thread.Sleep(120); while (rx.Available > 0) rx.Receive(ref ep);
             System.Threading.Thread.Sleep(150);
             Check(rx.Available == 0 && !SpringOutput.Active, "InterpolatedOutput.Stop also stops SpringOutput");
+            Check(SpringOutput.LastPacket == null, "Stop clears the held packet");
         }
         RectLayout.Enabled = wasCustom;
         Console.WriteLine("PASS: spring output");

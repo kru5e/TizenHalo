@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0-kru5e (fork)
+- HyperHDR pipeline: linear-light mean, per-channel gamma, backlight floor, spring smoothing on a 50/60 Hz clock, anti-flicker.
+- Position-based blur that works with custom layouts.
+- Modes film, standard, game and auto.
+- `/api/ha` controls `mode` and `pipeline` and reports `active_mode`.
+- `pipeline=classic` keeps the v1.2.0 behaviour.
+- Removed unused phase-1 keys (`settlingMs`, `settlingFastMs`, `antiFlickerStep`, `antiFlickerTimeoutMs`).
+
 ## 1.2.0-kru5e (fork)
 - Hand the strip back to WLED after 5 s without a picture (`idleBehavior`, `releaseAfterMs`).
 - Default changed: existing installs switch to `release`; set `idleBehavior` to `black` to keep the v1.1.3 behaviour.

@@ -30,6 +30,16 @@ static class HaApiTests
         Check(threw, "output_enabled string rejected");
         threw = false; try { HaApi.ToPatch(new Dictionary<string, object> { {"colour","red"} }); } catch (ArgumentException) { threw = true; }
         Check(threw, "unknown keys rejected");
+        var live2 = new Dictionary<string, object> { {"idle_state","sending"},{"active_mode","film"} };
+        var set2 = new Dictionary<string, object> { {"outputEnabled",true},{"gain",1.0},{"pipeline","hyperhdr"},{"mode","auto"} };
+        var s2 = HaApi.Status(live2, set2);
+        Check((string)s2["pipeline"] == "hyperhdr" && (string)s2["mode"] == "auto" && (string)s2["active_mode"] == "film", "mode fields");
+        var p2 = HaApi.ToPatch(new Dictionary<string, object> { {"mode","game"},{"pipeline","classic"} });
+        Check((string)p2["mode"] == "game" && (string)p2["pipeline"] == "classic", "mode/pipeline patch");
+        threw = false; try { HaApi.ToPatch(new Dictionary<string, object> { {"mode","cinema"} }); } catch (ArgumentException) { threw = true; }
+        Check(threw, "unknown mode rejected");
+        threw = false; try { HaApi.ToPatch(new Dictionary<string, object> { {"pipeline",1d} }); } catch (ArgumentException) { threw = true; }
+        Check(threw, "non-string pipeline rejected");
         Console.WriteLine("PASS: ha api");
     }
 }

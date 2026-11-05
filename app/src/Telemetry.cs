@@ -66,12 +66,12 @@ namespace TizenAmbilight
                 {"last_frame_age_ms",_lastGoodFrameUtc==DateTime.MinValue?-1:(DateTime.UtcNow-_lastGoodFrameUtc).TotalMilliseconds}
             };
             ServiceHeartbeat.Publish(!cfg.OutputEnabled ? "disabled" : _capturePaused ? "paused" : "running",
-                                     st.CaptureOk,st.SendOk+InterpolatedOutput.Sent,st.LastStatus);
+                                     st.CaptureOk,st.SendOk+InterpolatedOutput.Sent+SpringOutput.Sent,st.LastStatus);
             LocalSettings.LiveStatus=new Dictionary<string,object> {
                 {"version",Version},{"status",st.LastStatus},{"capture_ok",st.CaptureOk},
-                {"capture_fail",st.CaptureFail},{"sent",st.SendOk+InterpolatedOutput.Sent},{"paused",_capturePaused},
+                {"capture_fail",st.CaptureFail},{"sent",st.SendOk+InterpolatedOutput.Sent+SpringOutput.Sent},{"paused",_capturePaused},
                 {"hdr_mode",cfg.HdrMode},{"hdr_detected",HdrProbe.Description},{"hdr_error",HdrProbe.Error},
-                {"interpolation",cfg.Interpolation},{"output_fps",cfg.Interpolation?InterpolatedOutput.ActualFps:0},{"interpolation_sent",InterpolatedOutput.Sent},{"interpolation_failed",InterpolatedOutput.Failed},{"pacing",FramePacer.Backend},{"sleep_managed_ms",FramePacer.ManagedSleep1Ms},
+                {"interpolation",cfg.Interpolation},{"output_fps",cfg.Interpolation?InterpolatedOutput.ActualFps:0},{"interpolation_sent",InterpolatedOutput.Sent},{"interpolation_failed",InterpolatedOutput.Failed},{"spring_failed",SpringOutput.Failed},{"pacing",FramePacer.Backend},{"sleep_managed_ms",FramePacer.ManagedSleep1Ms},
                 {"sleep_precise_ms",FramePacer.PreciseSleep1Ms},
                 {"fps",st.Window.Elapsed.TotalSeconds>0?st.WindowFrames/st.Window.Elapsed.TotalSeconds:0},
                 {"resolution",st.LastDims},{"output_enabled",cfg.OutputEnabled}
@@ -86,6 +86,8 @@ namespace TizenAmbilight
                 {"capture_method_error",VideoPlaneCapture.SelectionError}
                 ,{"idle_state",IdleState},{"idle_reason",IdleReason},
                 {"source",IdleState=="sending"?(cfg.CaptureBackend==PpiCapture.BackendName||_ppiAuto?"ppi":"video_plane"):"none"}
+                ,{"pipeline",cfg.Pipeline},{"mode",cfg.Mode},{"active_mode",cfg.Pipeline=="hyperhdr"?ActiveModeName:""},
+                {"linear_stride",LinearStride},{"spring_fps",SpringOutput.ActualFps}
             };
             if (st.Window.Elapsed.TotalSeconds < cfg.StatsIntervalSec) return;
 
@@ -134,7 +136,7 @@ namespace TizenAmbilight
                 { "output_enabled", cfg.OutputEnabled },
                 { "wled_ip", cfg.WledIp },
                 { "wled_port", (long)cfg.WledPort },
-                { "wled_sent_ok", st.SendOk+InterpolatedOutput.Sent },
+                { "wled_sent_ok", st.SendOk+InterpolatedOutput.Sent+SpringOutput.Sent },
                 { "interpolation", cfg.Interpolation },
                 { "interpolation_output_fps", InterpolatedOutput.ActualFps },
                 { "interpolation_sent", InterpolatedOutput.Sent },

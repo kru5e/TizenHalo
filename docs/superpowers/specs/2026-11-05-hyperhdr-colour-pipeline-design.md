@@ -79,10 +79,7 @@ Die Zahlen sind Startwerte; sie werden auf dem TV abgestimmt und nur in `ModePro
   (Spalten = Zielfarben/255, linearisiert), `gain` als Multiplikator, jeweils mit Clamp auf 0..1, alles
   vor der sRGB-Kodierung (Reihenfolge: Matrix → Kanalstärke → gain → encode → gamma → backlight).
 - `calSat` wird nach dem Gamma als Sättigungsfaktor um die Helligkeit (max-Kanal) angewendet; 1 = aus.
-- HDR: Für PQ/HLG wird statt `SrgbToLinear16` eine Tabelle der passenden EOTF benutzt (aus den
-  vorhandenen Konstanten in `VideoPlaneCapture.cs`), der Mittelwert in linearem Licht gebildet und
-  danach die vorhandene Ton- und Farbraum-Abbildung von TizenHalo auf den Mittelwert angewendet, bevor
-  die sRGB-Kodierung folgt.
+- HDR: the hyperhdr pipeline uses the existing per-zone PQ/HLG decode and tone map (`ExtractYuv`) and linearises the resulting SDR zone colours with `SrgbToLinear16`, like the ppi path. A per-pixel PQ linearisation cost ~4× frame rate upstream and is out of scope.
 
 ### `ZoneEngine.ExtractLinear` — Mittelwert im linearen Licht
 
@@ -151,8 +148,7 @@ Bei `pipeline=classic` bleibt der Code-Pfad von v1.2.0 unverändert.
 - `POST /api/ha` akzeptiert zusätzlich `mode` (`auto|film|standard|game`) und `pipeline`
   (`hyperhdr|classic`); andere Werte → 400.
 - Einstellungsseite: Abschnitt „Verarbeitung“ mit `pipeline`, `mode`, `hyperGamma`, `backlight`;
-  bei `classic` bleiben die bisherigen Felder sichtbar, bei `hyperhdr` werden die unwirksamen Felder
-  ausgegraut.
+  der Hinweis „HyperHDR processing only“ kennzeichnet die Modus-Felder; die klassischen Felder bleiben sichtbar.
 - Home Assistant: `select.ambilight_modus` als Template-Helfer (Optionen auto/film/standard/game,
   Zustand aus Attribut `mode`, Aktion `rest_command.ambilight_set` mit `body: {"mode": ...}`); das
   Sensor-Attribut `active_mode` kommt in die `json_attributes`-Liste. Die YAML-Änderung trägt der
