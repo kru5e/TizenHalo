@@ -110,6 +110,16 @@ namespace TizenAmbilight
         static volatile bool _uiStartRequested;
         public static void RequestUiStart() { _uiStartRequested=true; }
 
+        // ---- hyperhdr pipeline state (render thread only, except the volatile status strings) ----
+        static LinearZones _lin;                 // this frame's linear zone colours
+        static float[] _hr, _hg, _hb;            // processed targets (encoded 0..1)
+        static PositionBlur _blur; static object _blurKey;
+        static double _linMsSum; static int _linMsCount;
+        static int _layoutW, _layoutH;           // dimensions the current `layout` was built with
+        public static volatile string ActiveSource = "video_plane";
+        public static volatile string ActiveModeName = "";
+        public static int LinearStride = 0;
+
         // ---- failure handling ----
         const int FailSleepMs = 200;                     // pause after a frame-less iteration
         /// <summary>Blank the strip after this long with NO usable frame.
@@ -530,6 +540,7 @@ namespace TizenAmbilight
                         PpiCapture.Park();
                         layout = new ZoneLayout(VideoPlaneCapture.PlaneW, VideoPlaneCapture.PlaneH,
                                                 cfg.ZoneCount, cfg.BandFrac);
+                        _layoutW = VideoPlaneCapture.PlaneW; _layoutH = VideoPlaneCapture.PlaneH;
                         ZoneColors pattern = RectLayout.TestColors(layout);
                         string testError = CanSend(cfg) ? WledOutput.Send(cfg.WledIp, cfg.WledPort,
                             WledOutput.BuildDrgb(pattern, (byte)cfg.WledTimeout)) : "output disabled";
@@ -549,6 +560,7 @@ namespace TizenAmbilight
                         PpiCapture.Park();
                         layout = new ZoneLayout(VideoPlaneCapture.PlaneW, VideoPlaneCapture.PlaneH,
                                                 cfg.ZoneCount, cfg.BandFrac);
+                        _layoutW = VideoPlaneCapture.PlaneW; _layoutH = VideoPlaneCapture.PlaneH;
                         ZoneColors pattern = RectLayout.BarTestColors(layout, cfg.BarTest);
                         string testError = CanSend(cfg) ? WledOutput.Send(cfg.WledIp, cfg.WledPort,
                             WledOutput.BuildDrgbMapped(pattern, (byte)cfg.WledTimeout, 1.0, 1.0, 0,
@@ -679,6 +691,7 @@ namespace TizenAmbilight
                                 // plane uses: built at the plane's aspect, so a plane frame arriving later
                                 // finds LastDims unchanged and does not reset the smoothing state.
                                 layout = new ZoneLayout(VideoPlaneCapture.PlaneW, VideoPlaneCapture.PlaneH, cfg.ZoneCount, cfg.BandFrac);
+                                _layoutW = VideoPlaneCapture.PlaneW; _layoutH = VideoPlaneCapture.PlaneH;
                                 smoothed = null;
                                 st.LastDims = VideoPlaneCapture.PlaneW + "x" + VideoPlaneCapture.PlaneH;
                                 L("zone layout (ppi): " + layout.Describe());
@@ -782,6 +795,7 @@ namespace TizenAmbilight
                         if (layout == null || layout.Total != cfg.ZoneCount || st.LastDims != dims)
                         {
                             layout = new ZoneLayout(vr.W, vr.H, cfg.ZoneCount, cfg.BandFrac);
+                            _layoutW = vr.W; _layoutH = vr.H;
                             smoothed = null;
                             st.LastDims = dims;
                             L("zone layout: " + layout.Describe());
@@ -865,13 +879,35 @@ namespace TizenAmbilight
                         }
 
                         var zswv = Stopwatch.StartNew();
-                        raw = layout.ExtractYuv(vr.Y, vr.C, vr.W, vr.H,
-                                                cfg.Saturation, cfg.WhiteR, cfg.WhiteG, cfg.WhiteB, cfg.Hdr, cfg.Gamut,
-                                                vr.YStride, vr.CStride, cfg.ZoneSample,
-                                                barTop, barBottom < 0 ? vr.H : barBottom,
-                                                barLeft, barRight < 0 ? vr.W : barRight);
+                        if (cfg.Pipeline == "hyperhdr" && !cfg.Hdr)
+                        {
+                            if (LinearStride < cfg.ZoneSample) LinearStride = cfg.ZoneSample;
+                            _lin = layout.ExtractLinear(vr.Y, vr.C, vr.W, vr.H,
+                                                        vr.YStride, vr.CStride, LinearStride,
+                                                        barTop, barBottom < 0 ? vr.H : barBottom,
+                                                        barLeft, barRight < 0 ? vr.W : barRight);
+                            raw = null;
+                        }
+                        else
+                        {
+                            _lin = null;
+                            raw = layout.ExtractYuv(vr.Y, vr.C, vr.W, vr.H,
+                                                    cfg.Saturation, cfg.WhiteR, cfg.WhiteG, cfg.WhiteB, cfg.Hdr, cfg.Gamut,
+                                                    vr.YStride, vr.CStride, cfg.ZoneSample,
+                                                    barTop, barBottom < 0 ? vr.H : barBottom,
+                                                    barLeft, barRight < 0 ? vr.W : barRight);
+                        }
                         zswv.Stop();
                         zMs = zswv.Elapsed.TotalMilliseconds;
+                        if (_lin != null)
+                        {
+                            _linMsSum += zMs; _linMsCount++;
+                            if (_linMsCount >= 30)
+                            {
+                                if (_linMsSum / _linMsCount > 12.0 && LinearStride < 6) { LinearStride++; L("hyperhdr: linear mean slow, sample stride -> " + LinearStride); }
+                                _linMsSum = 0; _linMsCount = 0;
+                            }
+                        }
 
                         if (st.VideoPlaneFrames == 1)
                             L("video-plane frame 1: " + dims + " ret " + vr.RetWidth + "x" + vr.RetHeight +
@@ -970,6 +1006,7 @@ namespace TizenAmbilight
                     if (layout == null || layout.Total != cfg.ZoneCount || st.LastDims != dims)
                     {
                         layout = new ZoneLayout(img.Width, img.Height, cfg.ZoneCount, cfg.BandFrac);
+                        _layoutW = img.Width; _layoutH = img.Height;
                         smoothed = null;
                         st.LastDims = dims;
                         L("zone layout: " + layout.Describe());
@@ -982,6 +1019,46 @@ namespace TizenAmbilight
 
                 smoothStage:
                     // ---- 4. temporal smoothing ----
+                    double sMs = 0;   // declared above the hyperhdr branch: read after afterOutput
+                    if (cfg.Pipeline == "hyperhdr" && !cfg.TestPattern && cfg.BarTest == 0)
+                    {
+                        ActiveSource = st.BackendActive != null && st.BackendActive.StartsWith("ppi", StringComparison.Ordinal) ? "ppi" : "video_plane";
+                        ModeProfile prof = ModeProfile.Resolve(cfg.Mode, ActiveSource);
+                        ActiveModeName = prof.Name;
+                        LinearZones lin = _lin;
+                        _lin = null;   // consumed: a ppi/file frame must never reuse the last plane frame's mean
+                        if (lin == null) { if (raw == null) goto afterOutput; lin = new LinearZones(raw.Count); lin.FromBytes(raw); }
+                        int nz = lin.Count;
+                        if (_hr == null || _hr.Length != nz) { _hr = new float[nz]; _hg = new float[nz]; _hb = new float[nz]; }
+                        // stale fade (frozen picture) stays: it scales the linear gain
+                        double dimT = 1.0;
+                        if (cfg.StaleMs > 0 && st.LastContentChangeUtc != DateTime.MinValue &&
+                            (DateTime.UtcNow - st.LastContentChangeUtc).TotalMilliseconds > cfg.StaleMs) dimT = cfg.StaleLevel;
+                        staleDim += (dimT - staleDim) * ((dimT > staleDim) ? 0.35 : 0.06);
+                        for (int zi = 0; zi < nz; zi++)
+                        {
+                            float r = lin.R[zi], g = lin.G[zi], b = lin.B[zi];
+                            HyperColor.Process(ref r, ref g, ref b, cfg.CalRed, cfg.CalGreen, cfg.CalBlue, cfg.CalSat,
+                                               cfg.CalRedTo, cfg.CalGreenTo, cfg.CalBlueTo, cfg.Gain * staleDim, cfg.HyperGamma, cfg.Backlight);
+                            _hr[zi] = r; _hg[zi] = g; _hb[zi] = b;
+                        }
+                        object key = Tuple.Create(layout, prof.Sigma);
+                        if (_blur == null || !Equals(_blurKey, key) || _blur.Count != nz)
+                        {
+                            double[,] rects = RectLayout.Enabled ? RectLayout.ActiveRectangles
+                                : PositionBlur.RectsFromZones(layout.Zones, _layoutW, _layoutH);
+                            _blur = new PositionBlur(rects, prof.Sigma); _blurKey = key;
+                        }
+                        _blur.Apply(_hr, _hg, _hb);
+                        if (CanSend(cfg) && !_stopping)
+                        {
+                            SpringOutput.Submit(cfg.WledIp, cfg.WledPort, _hr, _hg, _hb, cfg.LedCount, cfg.MapOffset, cfg.MapReverse,
+                                                (byte)cfg.WledTimeout, prof, (float)cfg.Backlight);
+                            byte[] last = SpringOutput.LastPacket;
+                            if (last != null) RememberPayload(cfg, last);
+                        }
+                        goto afterOutput;
+                    }
                     var ssw = Stopwatch.StartNew();
 
                     // ADAPTIVE TEMPORAL SMOOTHING. A fixed alpha forces a choice between smooth and
@@ -1035,7 +1112,7 @@ namespace TizenAmbilight
                     // Neighbouring indices there are not always neighbouring screen positions.
                     if (!RectLayout.Enabled) Colors.SpatialRing(shaped, cfg.Spatial);
                     ssw.Stop();
-                    double sMs = ssw.Elapsed.TotalMilliseconds;
+                    sMs = ssw.Elapsed.TotalMilliseconds;
 
                     st.LastDelta = frameDelta;
                     st.LastAlpha = useAlpha;
@@ -1114,6 +1191,7 @@ namespace TizenAmbilight
                         }
                     }
 
+                afterOutput:
                     fsw.Stop();
                     double totalMs = fsw.Elapsed.TotalMilliseconds;
 
