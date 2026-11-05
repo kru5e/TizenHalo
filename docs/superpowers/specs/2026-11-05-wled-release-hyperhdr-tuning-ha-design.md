@@ -86,8 +86,22 @@ der gemessene Abstand zwischen zwei Aufnahmen. Sind `settlingMs`/`settlingFastMs
 sie `alpha`/`alphaFast`; sonst gilt das bisherige Verhalten. Die Umrechnung ist eine reine Funktion
 und wird im Host-Test geprüft.
 
-Startwerte: aus der HyperHDR-Konfiguration des Nutzers (`smoothing`), sobald sie auslesbar ist;
-bis dahin 200 ms / 50 ms.
+Code-Standard ist `settlingMs = 0` (= bisheriges `alpha`-Verhalten), damit Upstream-Verhalten
+unverändert bleibt. Auf dem TV des Nutzers werden nach der Installation die Werte aus seiner
+HyperHDR-Konfiguration (`smoothing`) gesetzt, sobald sie auslesbar ist; sonst 150 ms / 50 ms
+(HyperHDR-Standard ist 150 ms).
+
+### Anti-Flacker (aus HyperHDR übernommen)
+
+HyperHDR unterdrückt kleine Schwankungen um wenige Stufen, die in dunklen Szenen als Flackern
+sichtbar sind („Anti-flickering“). Übernommen als Filter auf den fertigen 8-Bit-LED-Werten:
+
+| Feld | Schlüssel | Bereich | Wirkung |
+|---|---|---|---|
+| Anti-Flacker-Stufe | `antiFlickerStep` | 0–20 (0 = aus) | Änderungen eines Kanals um höchstens so viele Stufen werden zurückgehalten |
+| Anti-Flacker-Zeit | `antiFlickerTimeoutMs` | 0–2000 ms | nach dieser Zeit wird auch eine kleine Änderung übernommen, damit langsame Verläufe nicht hängen |
+
+Standard `antiFlickerStep = 0` (aus). Reine Funktion, im Host-Test geprüft.
 
 ### Farbe und Helligkeit
 
@@ -112,10 +126,9 @@ Die TV-API wird um einen kleinen, stabilen Endpunkt für HA ergänzt:
 
 - `GET /api/ha` liefert:
   `{"state": "sending" | "released" | "paused", "reason": "...", "source": "video_plane" | "ppi" | "none",
-  "capture_fps": n, "output_enabled": bool, "brightness": 0–100}`
-  (`brightness` = `gain` auf 0–100 % abgebildet, 100 % = gain 1,0; Werte über 1,0 bleiben über die
-  Einstellungsseite erreichbar).
-- `POST /api/ha` mit `{"output_enabled": bool}` und/oder `{"brightness": 0–100}`.
+  "capture_fps": n, "output_enabled": bool, "brightness": 10–200}`
+  (`brightness` = `gain` × 100, also 10–200 %, 100 % = neutral).
+- `POST /api/ha` mit `{"output_enabled": bool}` und/oder `{"brightness": 10–200}`.
 
 Bewusst ein eigener Endpunkt statt `/api/status`, damit Änderungen an der Diagnose-Ausgabe HA nicht
 brechen.
@@ -126,7 +139,7 @@ Konfigurationsprüfung, jede Änderung vorher mit dem Nutzer abgestimmt):
 - `switch.ambilight` (RESTful Switch auf `output_enabled`)
 - `sensor.ambilight_status` (`state`, Attribute `reason`, `source`, `capture_fps`)
 - `rest_command.ambilight_set` (YAML-only, POST auf `/api/ha`)
-- `number.ambilight_helligkeit` als Template-Helfer (Config Flow, Typ „Number“, 0–100 %): Zustand
+- `number.ambilight_helligkeit` als Template-Helfer (Config Flow, Typ „Number“, 10–200 %): Zustand
   aus dem Attribut `brightness` von `sensor.ambilight_status`, `set_value` ruft
   `rest_command.ambilight_set` auf
 - Ist der TV aus, sind die Entitäten `unavailable`; das ist gewollt und heißt „Ambilight aus“.
@@ -136,9 +149,18 @@ Anpassungen brauchen, wird nach dem Test entschieden und mit dem Nutzer abgestim
 
 ## 4. Profil und Status
 
-- Neues Profil `s90d-90` (gleiche Werte wie `s84f-90`, `experimental: false`, Label
-  „S90D · Tizen 9“), Eintrag in `compatibility/` und `docs/DEVICES.md` mit dem Messergebnis.
+- Kein neues Bauprofil: Das Profil `s84f-90` läuft auf dem S90D unverändert (Profile werden an
+  mehreren Stellen fest geprüft; ein Duplikat brächte nur Risiko). Der S90D wird mit Messergebnis
+  in `docs/DEVICES.md` als getestet für `s84f-90` eingetragen.
 - `/api/status` und die Einstellungsseite zeigen `state`/`reason` aus Abschnitt 1.
+
+## 4a. Spätere Kandidaten aus HyperHDR (Phase 2, erst nach dem TV-Test entscheiden)
+
+- Balken-Modus „OSD“ (eingeblendete Menüs nicht als Bildinhalt werten), falls der Letterbox-Test
+  Fehler zeigt.
+- Mindesthelligkeit in dunklen Szenen („Backlight threshold“), falls schwarze Szenen zu dunkel
+  wirken.
+- Helligkeitsausgleich pro Farbe („Brightness compensation“).
 
 ## 5. Sicherheit
 
@@ -155,6 +177,7 @@ Host-Tests (`tests/LayoutTests.csproj`, `build.sh`):
   `blackout`). Fälle für beide Modi, inklusive der Grenze bei genau `releaseAfterMs` und der
   sofortigen Freigabe bei `outputEnabled = false`.
 - `settlingMs` → `alpha` für mehrere `dt`, inklusive Grenzen.
+- Anti-Flacker: kleine Änderungen werden gehalten, große sofort übernommen, nach der Zeit auch kleine.
 - `/api/ha`-Parser: gültige und ungültige Körper.
 
 Auf dem TV (manuell, Ergebnis in `docs/DEVICES.md`):
@@ -168,7 +191,7 @@ Auf dem TV (manuell, Ergebnis in `docs/DEVICES.md`):
 
 ## 7. Bauen und Ausrollen
 
-- .NET-8-SDK, `./build.sh s90d-90`; signieren mit dem Tizen-Profil des Nutzers, Installation per
+- .NET-8-SDK, `./build.sh s84f-90`; signieren mit dem Tizen-Profil des Nutzers, Installation per
   Tizen-CLI oder Apps2Samsung.
 - Version `1.2.0` in `tizen-manifest.xml` (Tizen verlangt rein numerische Versionen; die
   Fork-Kennung steht im Changelog und in `/api/status`), App-ID bleibt `io.github.tenda96.TizenHalo`,
