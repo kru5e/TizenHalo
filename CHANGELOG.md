@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0-kru5e (fork)
+- Hand the strip back to WLED after 5 s without a picture (`idleBehavior`, `releaseAfterMs`).
+- `/api/ha` for Home Assistant.
+- S90D confirmed working with the `s84f-90` package.
+
 ## 1.0.0 — 2026-10-26
 
 First public release. Differences from [TizenAmbilight](https://github.com/RitwickVerma/TizenAmbilight):

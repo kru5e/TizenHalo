@@ -33,6 +33,8 @@ value is used. Invalid values in `config.json` are ignored one by one and the de
 | `hdrMode` | `auto` | `auto`, `sdr`, `hdr`, `hlg` | Video format. `auto` asks the TV. |
 | `alpha` | `0.5` | 0.05–1 | Responsiveness: lower is softer, higher is quicker. |
 | `alphaFast` | `0.85` | 0.05–1 | Responsiveness on scene cuts (never below `alpha`). |
+| `idleBehavior` | `release` | release / black | No picture: hand the strip back to WLED, or keep it black. |
+| `releaseAfterMs` | `5000` | 1000–60000 | With `release`: keep the last colours this long first. Output off releases at once. |
 | `saturation` | `1.25` | 0–3 | 1 is neutral. |
 | `gain` | `1.0` | 0.1–2 | Brightness. |
 | `gamma` | `1.15` | 1–3 | Higher values lift dark scenes. |
@@ -58,6 +60,21 @@ value is used. Invalid values in `config.json` are ignored one by one and the de
 | `legacy_main`, `legacy_screen_video`, `legacy_no_flip` | Legacy · … | Older firmware library; slower. |
 
 Measurements are in [TECHNICAL.md](TECHNICAL.md#capture-rate).
+
+## Home Assistant API
+
+`GET http://<tv-ip>:<port>/api/ha` returns a small JSON status for Home Assistant (REST sensor):
+
+| Field | Meaning |
+|---|---|
+| `state` | `sending`, `holding` (last colours kept during a short gap), `released` (strip handed back to WLED), `blanked` (strip held black), `waiting` (no picture yet), `paused`. |
+| `reason` | Why the service is in this state. |
+| `source` | Active capture source. |
+| `capture_fps` | Current captures per second. |
+| `output_enabled` | `true` while ambilight output is on. |
+| `brightness` | 10–200, equal to `gain` × 100. |
+
+`POST /api/ha` with a JSON body sets `output_enabled` (boolean) and/or `brightness` (10–200). Both fields are optional.
 
 ## LED mapping
 
