@@ -27,6 +27,16 @@ namespace TizenAmbilight
             return (byte)Math.Max(1, Math.Min(4, (int)Math.Ceiling(remainingHoldMs / 1000.0)));
         }
 
+        /// <summary>Longest frame-less sleep while a held frame is being kept alive.</summary>
+        public const int HoldPollMs = 400;
+
+        /// <summary>Caps the capture-failure backoff while holding, so the hold resend (and the
+        /// release at releaseAfterMs) is not starved by a 1-2 s sleep.</summary>
+        public static int CapIdleSleep(int sleepMs, bool holding)
+        {
+            return holding ? Math.Min(sleepMs, HoldPollMs) : sleepMs;
+        }
+
         public static string StateName(IdleAction a)
         {
             switch (a)

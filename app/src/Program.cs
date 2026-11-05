@@ -149,7 +149,7 @@ namespace TizenAmbilight
             long i = st.BackoffStep;
             if (i < 0) i = 0;
             if (i >= FailBackoffLadderMs.Length) i = FailBackoffLadderMs.Length - 1;
-            return FailBackoffLadderMs[(int)i];
+            return ReleasePolicy.CapIdleSleep(FailBackoffLadderMs[(int)i], HoldPossible());
         }
 
         /// <summary>Step one rung down the ladder after a frame-less iteration (capped).</summary>

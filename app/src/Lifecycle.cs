@@ -125,8 +125,13 @@ namespace TizenAmbilight
         static DateTime _lastHoldUtc = DateTime.MinValue;
         static bool _releasedLogged;
         /// <summary>Resend interval while holding the last colours. The timeout byte of held frames
-        /// (ReleasePolicy.HoldTimeoutSeconds, up to 4 s) covers backoff gaps between iterations.</summary>
+        /// (ReleasePolicy.HoldTimeoutSeconds, up to 4 s) covers backoff gaps between iterations.
+        /// Frame-less sleeps are also capped at ReleasePolicy.HoldPollMs while holding (BackoffSleep),
+        /// so the resend and the release at releaseAfterMs are not delayed by the 1-2 s backoff rungs.</summary>
         const int HoldResendMs = 500;
+
+        /// <summary>True when a held frame may be (re)sent: release mode, output on, a frame remembered.</summary>
+        static bool HoldPossible() { Config c = _cfg; return c != null && c.IdleBehavior != "black" && c.OutputEnabled && _lastPayload != null; }
 
         /// <summary>Remember the last frame sent, so it can be held through short gaps.</summary>
         static void RememberPayload(Config cfg, byte[] payload)

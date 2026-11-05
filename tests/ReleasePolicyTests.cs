@@ -27,6 +27,10 @@ static class ReleasePolicyTests
         Check(ReleasePolicy.StateName(IdleAction.HoldLast) == "holding", "state holding");
         Check(ReleasePolicy.StateName(IdleAction.Wait) == "waiting", "state waiting");
         Check(ReleasePolicy.StateName(IdleAction.Blackout) == "blanked", "state blanked");
+        Check(ReleasePolicy.CapIdleSleep(2000, true) == 400, "hold caps long sleep at HoldPollMs");
+        Check(ReleasePolicy.CapIdleSleep(200, true) == 200, "hold keeps short sleep");
+        Check(ReleasePolicy.CapIdleSleep(2000, false) == 2000, "no hold: sleep untouched");
+        Check(ReleasePolicy.CapIdleSleep(400, true) == 400, "hold: sleep equal to cap");
         Console.WriteLine("PASS: release policy");
     }
 }
