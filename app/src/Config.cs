@@ -61,6 +61,12 @@ namespace TizenAmbilight
             public string WledIp;
             public int WledPort;
             public int WledTimeout;
+            public string IdleBehavior;      // "release" (fork default) or "black"
+            public int ReleaseAfterMs;       // hold last colours this long before releasing to WLED
+            public int SettlingMs;           // HyperHDR-style settling time; 0 = legacy alpha
+            public int SettlingFastMs;       // settling time on scene cuts (frameDelta > AlphaCut)
+            public int AntiFlickerStep;      // 0 = off
+            public int AntiFlickerTimeoutMs;
             public string Endpoint;     // telemetry collector base URL
             public int StatsIntervalSec;
             public string PowerUrl;     // the TV's own local API (loopback)
@@ -281,6 +287,12 @@ namespace TizenAmbilight
             c.AlphaCut = PrefDouble("alphaCut", 18);
             if (c.AlphaCut < 0) c.AlphaCut = 0;
             c.AlphaFast = PrefDouble("alphaFast", 0.75);
+            c.IdleBehavior = PrefString("idleBehavior", "release") == "black" ? "black" : "release";
+            c.ReleaseAfterMs = Math.Max(1000, Math.Min(60000, PrefInt("releaseAfterMs", 5000)));
+            c.SettlingMs = Math.Max(0, Math.Min(2000, PrefInt("settlingMs", 0)));
+            c.SettlingFastMs = Math.Max(0, Math.Min(500, PrefInt("settlingFastMs", 0)));
+            c.AntiFlickerStep = Math.Max(0, Math.Min(20, PrefInt("antiFlickerStep", 0)));
+            c.AntiFlickerTimeoutMs = Math.Max(0, Math.Min(2000, PrefInt("antiFlickerTimeoutMs", 250)));
             if (c.AlphaFast < 0.02) c.AlphaFast = 0.02;
             if (c.AlphaFast > 1.0) c.AlphaFast = 1.0;
             if (c.AlphaFast < c.Alpha) c.AlphaFast = c.Alpha;
