@@ -49,7 +49,7 @@ value is used. Invalid values in `config.json` are ignored one by one and the de
 | `precisePacing` | `true` | | Use a precise sleep between captures. |
 | `punch` | `0` | 0–1 | Short brightness boost on hard cuts. |
 | `pipeline` | `hyperhdr` | `hyperhdr`, `classic` | Colour processing. `hyperhdr`: linear-light mean, per-channel gamma, backlight floor and spring smoothing. `classic`: the v1.2.0 behaviour. |
-| `mode` | `auto` | `auto`, `film`, `standard`, `game` | Spring profile for `hyperhdr`. `auto` uses `film` for streaming apps (`ppi` source) and `standard` otherwise. |
+| `mode` | `auto` | `auto`, `film`, `standard`, `game` | Spring profile for `hyperhdr`. `auto` uses `film` for DRM-protected apps (`ppi` source) and `standard` otherwise. |
 | `hyperGamma` | `1.5` | 0.5–3 | Gamma of the `hyperhdr` pipeline. |
 | `backlight` | `0.0039` | 0–0.1 | Minimum LED level (0–1) so the strip never goes fully dark. 0 = off. |
 
@@ -60,6 +60,13 @@ value is used. Invalid values in `config.json` are ignored one by one and the de
 | `film` | 60 | 16 | 0.030 | 50 Hz |
 | `standard` | 150 | 26 | 0.015 | 50 Hz |
 | `game` | 400 | 40 | 0.005 | 60 Hz |
+
+### Classic-only settings
+
+These keys only act with `pipeline=classic`; `hyperhdr` uses `backlight`, `calSat`, `hyperGamma` and the mode instead:
+`black`, `saturation`, `whiteR`, `whiteG`, `whiteB`, `gamma`, `adaptiveGamma`, `alpha`, `alphaFast`, `punch`, `floor`, `spatial`, `interpolation`, `outputFps`.
+
+With `hyperhdr`, `gain` and the stale fade act in linear light, so a brightness of 150 % looks about +20 %.
 
 ### Capture methods
 

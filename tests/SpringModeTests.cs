@@ -52,6 +52,20 @@ static class SpringModeTests
         c.SetTarget(new float[] { 0f }, new float[] { 0f }, new float[] { 0f });
         for (int i = 0; i < 50; i++) c.Step(20, 150, 26, 0.1f);
         c.Render(r8, g8, b8); Check(r8[0] == 26, "clamped at backlight 0.1 -> 26");
+        // long ticks: sub-stepping keeps the spring stable (game 400/40 @100 ms, standard 150/26 @65 ms)
+        foreach (var cs in new[] { new[] { 400.0, 40.0, 100.0 }, new[] { 150.0, 26.0, 65.0 } })
+        {
+            var l = new SpringState(1);
+            l.SetTarget(new float[] { 0f }, new float[] { 0f }, new float[] { 0f }); l.Step(20, cs[0], cs[1], 0f);
+            l.SetTarget(new float[] { 0.5f }, new float[] { 0.5f }, new float[] { 0.5f });
+            int cap = (int)Math.Round((0.5 + 1.0 / 255) * 255), lmax = 0; bool lmoving = true;
+            for (int i = 0; i < 200 && lmoving; i++)
+            {
+                lmoving = l.Step(cs[2], cs[0], cs[1], 0f); l.Render(r8, g8, b8); if (r8[0] > lmax) lmax = r8[0];
+            }
+            Check(lmax <= cap, "long tick " + cs[2] + " ms overshoots: " + lmax + " > " + cap);
+            Check(!lmoving, "long tick " + cs[2] + " ms settles");
+        }
         // anti-flicker: a change of 0.3/255 is not sent, a change of 2/255 is
         var a = new SpringState(1);
         a.SetTarget(new float[] { 0.5f }, new float[] { 0.5f }, new float[] { 0.5f });

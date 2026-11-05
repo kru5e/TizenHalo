@@ -52,7 +52,7 @@ namespace TizenAmbilight
                 lock (Gate)
                 {
                     double now = Clock.Elapsed.TotalMilliseconds;
-                    if (active && now - updated > 1100) { active = false; ActualFps = 0; State.Reset(); }
+                    if (active && now - updated > 1100) { active = false; ActualFps = 0; State.Reset(); _last = null; }
                     if (active)
                     {
                         double dt = now - lastTick; lastTick = now;

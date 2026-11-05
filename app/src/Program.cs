@@ -378,7 +378,7 @@ namespace TizenAmbilight
                                              previous.LedCount!=next.LedCount||!next.OutputEnabled))
                             WledOutput.SendBlackout(previous.WledIp,previous.WledPort,previous.LedCount);
                         cfg=next; _cfg=cfg; settingsRevision=LocalSettings.Revision; ForgetPayload(); LinearStride=0;
-                        layout=null; smoothed=null;
+                        layout=null; smoothed=null; shaped=null;
                         barTop=barLeft=0;barBottom=barRight=-1;candCount=candCountX=0;
                         st.Window.Restart();st.WindowFrames=0;
                         st.PpiWindow=0;st.SumCapture=st.SumZones=st.SumTotal=st.SumSmooth=st.SumDecode=0;
@@ -891,8 +891,9 @@ namespace TizenAmbilight
                         else
                         {
                             _lin = null;
+                            bool hh = cfg.Pipeline == "hyperhdr";   // hyperhdr: neutral saturation / white balance (calSat and cal* apply later)
                             raw = layout.ExtractYuv(vr.Y, vr.C, vr.W, vr.H,
-                                                    cfg.Saturation, cfg.WhiteR, cfg.WhiteG, cfg.WhiteB, cfg.Hdr, cfg.Gamut,
+                                                    hh ? 1.0 : cfg.Saturation, hh ? 1.0 : cfg.WhiteR, hh ? 1.0 : cfg.WhiteG, hh ? 1.0 : cfg.WhiteB, cfg.Hdr, cfg.Gamut,
                                                     vr.YStride, vr.CStride, cfg.ZoneSample,
                                                     barTop, barBottom < 0 ? vr.H : barBottom,
                                                     barLeft, barRight < 0 ? vr.W : barRight);
@@ -1057,6 +1058,7 @@ namespace TizenAmbilight
                             byte[] last = SpringOutput.LastPacket;
                             if (last != null) RememberPayload(cfg, last);
                         }
+                        shaped = null;
                         goto afterOutput;
                     }
                     var ssw = Stopwatch.StartNew();

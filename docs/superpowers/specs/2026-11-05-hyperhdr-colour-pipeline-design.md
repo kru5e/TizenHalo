@@ -48,9 +48,10 @@ Entfernt (waren in Phase 1 angelegt, aber ungenutzt): `settlingMs`, `settlingFas
 ignoriert, nicht als Fehler gewertet.
 
 Unverändert gültig auch bei `hyperhdr`: `gain` (Helligkeit), `calRed/Green/Blue`, `calSat`,
-`calRedTo/GreenTo/BlueTo`, `black`, Balken-Erkennung, `outputEnabled`, Freigabe-Einstellungen.
-Bei `hyperhdr` nicht wirksam: `alpha`, `alphaFast`, `punch`, `gamma` (Luma), `adaptiveGamma`,
-`spatial`, `interpolation`, `outputFps` (der Modus bestimmt Glättung und Takt).
+`calRedTo/GreenTo/BlueTo`, Balken-Erkennung, `outputEnabled`, Freigabe-Einstellungen.
+Nur klassisch (bei `hyperhdr` nicht wirksam): `black`, `saturation`, `whiteR/G/B`, `gamma`,
+`adaptiveGamma`, `alpha`, `alphaFast`, `punch`, `floor`, `spatial`, `interpolation`, `outputFps`.
+`hyperhdr` nutzt stattdessen `backlight`, `calSat`, `hyperGamma` und den Modus (der bestimmt Glättung und Takt).
 
 ## 2. Modi
 
@@ -84,7 +85,7 @@ Die Zahlen sind Startwerte; sie werden auf dem TV abgestimmt und nur in `ModePro
 ### `ZoneEngine.ExtractLinear` — Mittelwert im linearen Licht
 
 Neue Methode neben `ExtractYuv`, gleiche Signatur und gleiche Zonen-/Balken-Logik. Pro abgetastetem
-Pixel (vorhandene Schrittweite `zoneSample`): YUV → R'G'B' (vorhandene ganzzahlige Matrix), drei
+Pixel (vorhandene Schrittweite `zoneSample`): YUV → R'G'B' (BT.709 limited range (HD/UHD-Quellen); der klassische Pfad nutzt weiter BT.601 wie upstream), drei
 Tabellenzugriffe, Summen in `long`. Ergebnis: `float` linear 0..1 pro Zone und Kanal
 (`LinearZones`: `float[] R,G,B`). Nur für `captureBackend = video_plane`.
 

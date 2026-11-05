@@ -54,14 +54,19 @@ namespace TizenAmbilight
         {
             if (!_init) return false;
             if (dtMs < 0.001) dtMs = 0.001; else if (dtMs > 100) dtMs = 100;
-            double dt = dtMs / 1000.0; bool moving = false;
-            for (int i = 0; i < Count; i++)
+            int n = (int)Math.Ceiling(dtMs / 10.0); if (n < 1) n = 1;
+            double dt = dtMs / n / 1000.0; bool moving = false;   // equal sub-steps of <= 10 ms keep semi-implicit Euler stable
+            for (int s = 0; s < n; s++)
             {
-                bool m = StepOne(ref _cr[i], ref _vr[i], Math.Min(1f, Math.Max(_tr[i], backlight)), k, d, dt, backlight);
-                m |= StepOne(ref _cg[i], ref _vg[i], Math.Min(1f, Math.Max(_tg[i], backlight)), k, d, dt, backlight);
-                m |= StepOne(ref _cb[i], ref _vb[i], Math.Min(1f, Math.Max(_tb[i], backlight)), k, d, dt, backlight);
-                if (!m) { _cr[i] = Math.Min(1f, Math.Max(_tr[i], backlight)); _cg[i] = Math.Min(1f, Math.Max(_tg[i], backlight)); _cb[i] = Math.Min(1f, Math.Max(_tb[i], backlight)); _vr[i] = _vg[i] = _vb[i] = 0f; }
-                moving |= m;
+                moving = false;
+                for (int i = 0; i < Count; i++)
+                {
+                    bool m = StepOne(ref _cr[i], ref _vr[i], Math.Min(1f, Math.Max(_tr[i], backlight)), k, d, dt, backlight);
+                    m |= StepOne(ref _cg[i], ref _vg[i], Math.Min(1f, Math.Max(_tg[i], backlight)), k, d, dt, backlight);
+                    m |= StepOne(ref _cb[i], ref _vb[i], Math.Min(1f, Math.Max(_tb[i], backlight)), k, d, dt, backlight);
+                    if (!m) { _cr[i] = Math.Min(1f, Math.Max(_tr[i], backlight)); _cg[i] = Math.Min(1f, Math.Max(_tg[i], backlight)); _cb[i] = Math.Min(1f, Math.Max(_tb[i], backlight)); _vr[i] = _vg[i] = _vb[i] = 0f; }
+                    moving |= m;
+                }
             }
             return moving;
         }
