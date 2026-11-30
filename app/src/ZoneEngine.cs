@@ -414,6 +414,21 @@ namespace TizenAmbilight
 
         static LinearZones _linScratch;
 
+        // Shadow chroma fade weights per luma code, fixed point x1024 (see VideoPlaneCapture.YuvToRgb).
+        // Rebuilt only when ChromaFadeLo/Hi change, so the per-pixel loop stays integer-only.
+        static int[] _chromaFade;
+        static double _chromaFadeLo = double.NaN, _chromaFadeHi = double.NaN;
+
+        static int[] ChromaFadeTable()
+        {
+            double lo = VideoPlaneCapture.ChromaFadeLo, hi = VideoPlaneCapture.ChromaFadeHi;
+            if (_chromaFade != null && lo == _chromaFadeLo && hi == _chromaFadeHi) return _chromaFade;
+            var t = new int[256];
+            for (int i = 0; i < 256; i++) t[i] = (int)Math.Round(VideoPlaneCapture.ShadowChromaWeight(i) * 1024.0);
+            _chromaFade = t; _chromaFadeLo = lo; _chromaFadeHi = hi;
+            return t;
+        }
+
         /// <summary>HyperHDR "advanced" mean: per sampled pixel BT.709 limited-range YUV → R'G'B'
         /// (integer, inline — no per-pixel call), three table lookups to linear light, summed per zone.
         /// SDR only; HDR uses ExtractYuv + LinearZones.FromBytes (see plan ruling). Result is a shared
@@ -434,6 +449,7 @@ namespace TizenAmbilight
             if (_linScratch == null || _linScratch.Count != Zones.Length) _linScratch = new LinearZones(Zones.Length);
             LinearZones outCols = _linScratch;
             ushort[] lut = HyperColor.SrgbToLinear16;
+            int[] fade = ChromaFadeTable();
 
             for (int z = 0; z < Zones.Length; z++)
             {
@@ -469,8 +485,10 @@ namespace TizenAmbilight
                         if (yi >= y.Length) break;
                         int ci = cRow + ((x >> 1) << 1);
                         if (ci + 1 >= c.Length) break;
-                        // BT.709 limited range, fixed point x1024: 1.164, 1.793, 0.213, 0.533, 2.112
-                        int Y = (y[yi] - 16) * 1192, U = c[ci] - 128, V = c[ci + 1] - 128;
+                        // BT.709 limited range, fixed point x1024: 1.164, 1.793, 0.213, 0.533, 2.112.
+                        // Chroma is faded toward neutral by this pixel's own luma (shadow chroma fade).
+                        int yc = y[yi], wf = fade[yc];
+                        int Y = (yc - 16) * 1192, U = ((c[ci] - 128) * wf) >> 10, V = ((c[ci + 1] - 128) * wf) >> 10;
                         int R = (Y + 1836 * V + 512) >> 10, G = (Y - 218 * U - 546 * V + 512) >> 10, B = (Y + 2163 * U + 512) >> 10;
                         if (R < 0) R = 0; else if (R > 255) R = 255;
                         if (G < 0) G = 0; else if (G > 255) G = 255;

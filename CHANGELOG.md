@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.1-kru5e (fork)
+- Shadow chroma fade from TizenAmbilight v9 (removes the green/teal cast in dark scenes).
+
 ## 1.3.0-kru5e (fork)
 - HyperHDR pipeline: linear-light mean, per-channel gamma, backlight floor, spring smoothing on a 50/60 Hz clock, anti-flicker.
 - Position-based blur that works with custom layouts.

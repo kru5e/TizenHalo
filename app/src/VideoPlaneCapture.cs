@@ -448,6 +448,21 @@ namespace TizenAmbilight
         /// for dim ones. Live-tunable so the choice is per-content rather than a guess.</summary>
         public static double HdrPeakNits = 203.0;
 
+        /// <summary>Shadow chroma fade band (luma codes). Chroma is 0 at or below <see cref="ChromaFadeLo"/>,
+        /// untouched at or above <see cref="ChromaFadeHi"/>, smoothstep between. Hi &lt;= Lo disables the
+        /// fade. See YuvToRgb for why it exists. Ported from TizenAmbilight v9 (MIT).</summary>
+        public static double ChromaFadeLo = 18.0;
+        public static double ChromaFadeHi = 40.0;
+
+        public static double ShadowChromaWeight(int Y)
+        {
+            double lo = ChromaFadeLo, hi = ChromaFadeHi;
+            if (hi <= lo) return 1.0;
+            if (Y <= lo) return 0.0;
+            if (Y >= hi) return 1.0;
+            double t = (Y - lo) / (hi - lo);
+            return t * t * (3.0 - 2.0 * t);
+        }
 
         static byte[] _pqTable;
         public static bool UseHlg;
@@ -526,6 +541,11 @@ namespace TizenAmbilight
             // accepts 0..4) and means "no chroma", but forcing it to 1.0 made the setting silently do
             // nothing. Negative would INVERT the chroma axes, which is never intended.
             if (saturation < 0) saturation = 0;
+            // SHADOW CHROMA FADE (TizenAmbilight v9). The plane does not centre chroma on 128 near
+            // black: V reads 124.7-126.9 and U 126.7-129.5 even at luma 16. That 1-3 code bias is most
+            // of the signal in dark scenes and decodes as green/teal. Fading chroma toward neutral below
+            // ChromaFadeHi removes it (it can only remove chroma) and leaves brighter colours untouched.
+            saturation *= ShadowChromaWeight(Y);
             double u = 128.0 + (U - 128.0) * saturation;
             double v = 128.0 + (V - 128.0) * saturation;
 

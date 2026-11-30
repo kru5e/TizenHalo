@@ -68,6 +68,10 @@ These keys only act with `pipeline=classic`; `hyperhdr` uses `backlight`, `calSa
 
 With `hyperhdr`, `gain` and the stale fade act in linear light, so a brightness of 150 % looks about +20 %.
 
+### Shadow chroma fade
+
+Near black the TV's video plane does not centre chroma on 128 (U and V sit 1–3 codes off even at luma 16). In dark scenes that bias is most of the signal and shows up as a green or teal glow. Both pipelines therefore fade chroma to neutral below luma 18 and leave it untouched from luma 40 up, with a smooth curve in between. It has no setting. Credit: TizenAmbilight v9.
+
 ### Capture methods
 
 | `captureMethod` | Label | Notes |
