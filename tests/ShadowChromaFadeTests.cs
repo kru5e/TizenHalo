@@ -48,6 +48,14 @@ static class ShadowChromaFadeTests
                 Check(Math.Abs(dark.R[z] - dark.G[z]) < 1e-4 && Math.Abs(dark.G[z] - dark.B[z]) < 1e-4,
                       "ExtractLinear: biased shadow zone " + z + " neutral " + dark.R[z] + "," + dark.G[z] + "," + dark.B[z]);
 
+            // inside the fade band (Y=22, weight 89/1024) the small negative bias must round to 0,
+            // not floor to -1 (a floored V=-1 alone adds ~0.5 code of green)
+            for (int i = 0; i < y.Length; i++) y[i] = 22;
+            var band = layout.ExtractLinear(y, c, w, h);
+            for (int z = 0; z < 12; z++)
+                Check(Math.Abs(band.R[z] - band.G[z]) < 1e-4 && Math.Abs(band.G[z] - band.B[z]) < 1e-4,
+                      "ExtractLinear: fade-band zone " + z + " neutral " + band.R[z] + "," + band.G[z] + "," + band.B[z]);
+
             // bright saturated red is unchanged: same thresholds as before, and bit-identical to fade off
             for (int i = 0; i < y.Length; i++) y[i] = 63;
             for (int i = 0; i + 1 < c.Length; i += 2) { c[i] = 102; c[i + 1] = 240; }

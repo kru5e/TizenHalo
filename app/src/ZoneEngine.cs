@@ -486,9 +486,10 @@ namespace TizenAmbilight
                         int ci = cRow + ((x >> 1) << 1);
                         if (ci + 1 >= c.Length) break;
                         // BT.709 limited range, fixed point x1024: 1.164, 1.793, 0.213, 0.533, 2.112.
-                        // Chroma is faded toward neutral by this pixel's own luma (shadow chroma fade).
+                        // Chroma is faded toward neutral by this pixel's own luma (shadow chroma fade);
+                        // +512 rounds, so a small negative bias does not floor to -1 (exact at w=1024).
                         int yc = y[yi], wf = fade[yc];
-                        int Y = (yc - 16) * 1192, U = ((c[ci] - 128) * wf) >> 10, V = ((c[ci + 1] - 128) * wf) >> 10;
+                        int Y = (yc - 16) * 1192, U = ((c[ci] - 128) * wf + 512) >> 10, V = ((c[ci + 1] - 128) * wf + 512) >> 10;
                         int R = (Y + 1836 * V + 512) >> 10, G = (Y - 218 * U - 546 * V + 512) >> 10, B = (Y + 2163 * U + 512) >> 10;
                         if (R < 0) R = 0; else if (R > 255) R = 255;
                         if (G < 0) G = 0; else if (G > 255) G = 255;
