@@ -39,11 +39,13 @@ namespace TizenAmbilight
         static FileStream _instanceLock;
 
         /// <summary>Exclusive lock on StateDir/service.lock. A second process waits up to 30 s
-        /// (a redeploy's old process may still be dying), then gives up. If the lock cannot be
-        /// created at all the service runs unguarded rather than not at all.</summary>
+        /// (a redeploy's old process may still be dying), then gives up - but only when the last
+        /// failure was a lock held by another process (StartStorm.IsLockContention). Any storage
+        /// error runs unguarded rather than not at all.</summary>
         static bool AcquireInstanceLock()
         {
             string path = Path.Combine(StateDir, "service.lock");
+            IOException last = null;
             for (int i = 0; i < 30; i++)
             {
                 try
@@ -53,7 +55,7 @@ namespace TizenAmbilight
                     _lockState = "held";
                     return true;
                 }
-                catch (IOException) { Thread.Sleep(1000); }
+                catch (IOException e) { last = e; Thread.Sleep(1000); }
                 catch (Exception e)
                 {
                     _lockState = "UNAVAILABLE:" + e.GetType().Name;
@@ -61,7 +63,11 @@ namespace TizenAmbilight
                     return true;
                 }
             }
-            return false;
+            if (last != null && StartStorm.IsLockContention(last.HResult)) return false;
+            string why = last == null ? "unknown" : last.GetType().Name + " hr=0x" + last.HResult.ToString("x");
+            _lockState = "UNAVAILABLE:" + why;
+            L("instance lock unavailable (" + why + "), running unguarded");
+            return true;
         }
 
         /// <summary>Record this start; if the service is crash-looping (StartStorm), stay ALIVE but

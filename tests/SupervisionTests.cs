@@ -62,6 +62,36 @@ static class SupervisionTests
         var lines = StartStorm.Format(parsed);
         Check(lines.Length == 2 && lines[0] == "1800000000000" && lines[1] == "1800000060000", "Format is invariant decimal");
 
-        Console.WriteLine("PASS: crash-storm guard: >5 starts in 10 min -> 10 min cooldown; old/future starts ignored; persistence round trip");
+        // instance lock: only a lock held by another process is contention; storage errors run unguarded
+        Check(StartStorm.IsLockContention(11), "Linux EWOULDBLOCK is contention");
+        Check(StartStorm.IsLockContention(35), "macOS EWOULDBLOCK is contention");
+        Check(StartStorm.IsLockContention(unchecked((int)0x80070020)), "sharing violation is contention");
+        Check(StartStorm.IsLockContention(unchecked((int)0x80070021)), "lock violation is contention");
+        Check(!StartStorm.IsLockContention(unchecked((int)0x80070003)), "directory not found is not contention");
+        Check(!StartStorm.IsLockContention(unchecked((int)0x80070005)), "access denied is not contention");
+        Check(!StartStorm.IsLockContention(28), "ENOSPC is not contention");
+        Check(!StartStorm.IsLockContention(5), "EIO is not contention");
+        Check(!StartStorm.IsLockContention(0), "0 is not contention");
+        // and the real runtime: a second FileShare.None open of a held lock file reports contention
+        string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "halo-lock-" + Guid.NewGuid().ToString("N"));
+        System.IO.Directory.CreateDirectory(dir);
+        string lockPath = System.IO.Path.Combine(dir, "service.lock");
+        try
+        {
+            using (new System.IO.FileStream(lockPath, System.IO.FileMode.OpenOrCreate, System.IO.FileAccess.ReadWrite, System.IO.FileShare.None))
+            {
+                int hr = 0;
+                try { using (new System.IO.FileStream(lockPath, System.IO.FileMode.OpenOrCreate, System.IO.FileAccess.ReadWrite, System.IO.FileShare.None)) { } }
+                catch (System.IO.IOException e) { hr = e.HResult; }
+                Check(hr != 0 && StartStorm.IsLockContention(hr), "held lock file reports contention (hr=" + hr + ")");
+            }
+            int missing = 0;
+            try { using (new System.IO.FileStream(System.IO.Path.Combine(dir, "no", "service.lock"), System.IO.FileMode.OpenOrCreate, System.IO.FileAccess.ReadWrite, System.IO.FileShare.None)) { } }
+            catch (System.IO.IOException e) { missing = e.HResult; }
+            Check(missing != 0 && !StartStorm.IsLockContention(missing), "missing directory is a storage error (hr=" + missing + ")");
+        }
+        finally { try { System.IO.Directory.Delete(dir, true); } catch { } }
+
+        Console.WriteLine("PASS: crash-storm guard: >5 starts in 10 min -> 10 min cooldown; old/future starts ignored; persistence round trip; lock contention vs storage errors");
     }
 }

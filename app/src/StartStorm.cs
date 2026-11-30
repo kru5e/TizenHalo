@@ -49,6 +49,17 @@ namespace TizenAmbilight
             return false;
         }
 
+        /// <summary>True when an IOException from opening the instance lock means another process
+        /// holds it. .NET on Linux/macOS reports a held flock as the raw errno EWOULDBLOCK (11 Linux,
+        /// 35 macOS; measured on the host with .NET 8); Windows-style runtimes use the sharing/lock
+        /// violation HRESULTs. Anything else (missing dir, access denied, I/O or full storage) is a
+        /// storage error, and a storage error must never stop capture.</summary>
+        public static bool IsLockContention(int hresult)
+        {
+            return hresult == 11 || hresult == 35 ||
+                   hresult == unchecked((int)0x80070020) || hresult == unchecked((int)0x80070021);
+        }
+
         /// <summary>Persisted form: one invariant integer (Unix ms) per line; anything else is skipped.</summary>
         public static List<long> Parse(IEnumerable<string> lines)
         {

@@ -215,6 +215,7 @@ namespace TizenAmbilight
 
             // ONE process only, and never a restart storm (Supervision.cs, from TizenAmbilight v10).
             // Both run before any capture call, so a refused or cooling-down start touches nothing native.
+            // The lock guards capture only: OnCreate's local setup (settings, settings server, heartbeat) already ran.
             if (!AcquireInstanceLock()) { L("another instance holds the lock: exiting"); Environment.Exit(0); }
             cfg = CrashStormGuard(cfg);
             if (_stopping) return;

@@ -25,3 +25,8 @@ HyperHDR — colour processing and smoothing algorithms ported to C#
 (sRGB/linear conversion, gamma, backlight, spring interpolator, anti-flickering)
 Copyright (c) 2020-2026 awawa-dev — MIT License — https://github.com/awawa-dev/HyperHDR
 The MIT permission notice reproduced above applies to this component as well (permission is hereby granted, free of charge, to any person obtaining a copy of this software ...).
+
+
+TizenAmbilight v9/v10 fixes ported (shadow chroma fade, self-heal supervision)
+Copyright (c) 2026 Ritwick Verma — MIT License — https://github.com/RitwickVerma/TizenAmbilight
+The MIT permission notice reproduced above applies to this component as well (permission is hereby granted, free of charge, to any person obtaining a copy of this software ...).
