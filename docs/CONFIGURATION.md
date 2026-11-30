@@ -72,6 +72,10 @@ With `hyperhdr`, `gain` and the stale fade act in linear light, so a brightness 
 
 Near black the TV's video plane does not centre chroma on 128 (U and V sit 1–3 codes off even at luma 16). In dark scenes that bias is most of the signal and shows up as a green or teal glow. Both pipelines therefore fade chroma to neutral below luma 18 and leave it untouched from luma 40 up, with a smooth curve in between. It has no setting. Credit: TizenAmbilight v9.
 
+### Supervision
+
+The service is declared `auto-restart="true"`, so the TV starts it again after a crash. Only one service process runs at a time (a lock file in the app's data folder). If the service starts more than 5 times within 10 minutes, it stays running but makes no capture calls for 10 minutes, then starts normally; during that cooldown the strip follows `idleBehavior` (`release`: nothing is sent and WLED shows its own preset; `black`: held black), `/api/status` reports `idle_reason` "crash cooldown", and opening TizenHalo on the TV ends it early. `/api/status` `supervision` shows the lock and the recent start count. It has no setting. Credit: TizenAmbilight v10.
+
 ### Capture methods
 
 | `captureMethod` | Label | Notes |

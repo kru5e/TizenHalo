@@ -212,6 +212,12 @@ namespace TizenAmbilight
             Config cfg = ReadConfig();
             StartupTrace.Send("service-config-ready");
             _cfg = cfg;
+
+            // ONE process only, and never a restart storm (Supervision.cs, from TizenAmbilight v10).
+            // Both run before any capture call, so a refused or cooling-down start touches nothing native.
+            if (!AcquireInstanceLock()) { L("another instance holds the lock: exiting"); Environment.Exit(0); }
+            cfg = CrashStormGuard(cfg);
+            if (_stopping) return;
             FramePacer.Measure();
             StartupTrace.Send("service-timer-ready");
             L("Pacing: Thread.Sleep(1)="+FramePacer.ManagedSleep1Ms.ToString("0.00")+
@@ -492,6 +498,12 @@ namespace TizenAmbilight
                             _pauseLogged=false;
                             _appliedCtrl=_ctrlBody;
                             L("UI start acknowledged locally; capture resumed");
+                        }
+                        if (_capturePaused && PauseOrphaned())
+                        {
+                            L("PAUSE EXPIRED: control channel unreachable for " + PauseOrphanSec +
+                              " s, resuming capture");
+                            _capturePaused = false; _pauseLogged = false;
                         }
                         if (_capturePaused)
                         {

@@ -1,0 +1,144 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading;
+
+namespace TizenAmbilight
+{
+    static partial class Ambilight
+    {
+        // ================================================================ supervision
+        //
+        // Ported from TizenAmbilight v10 (MIT). Restart-on-death is the PLATFORM's job: the manifest
+        // sets auto-restart="true" on the service, so the TV relaunches it after an abnormal exit
+        // (upstream measured Exit(3) and FailFast both relaunched in ~22-25 s). This file only makes
+        // that safe: one process, no restart storm, and no pause that outlives its controller.
+        // Service role only: Run() is reached from App.OnCreate, never from the menu.
+
+        /// <summary>The package's own data dir (shared with the menu; file names below are
+        /// service-specific).</summary>
+        static string _stateDir;
+        static string StateDir
+        {
+            get
+            {
+                if (_stateDir != null) return _stateDir;
+                string d = null;
+                try { d = Tizen.Applications.Application.Current?.DirectoryInfo?.Data; } catch { }
+                _stateDir = string.IsNullOrEmpty(d) ? "/home/owner/apps_rw/" + AppId + "/data" : d;
+                return _stateDir;
+            }
+        }
+
+        /// <summary>Guard state for /api/status, so a guard that is off is visible, never silent.</summary>
+        static volatile string _lockState = "unset", _stormState = "unset";
+        static string SupervisionReport() { return "lock=" + _lockState + " starts=" + _stormState + " dir=" + StateDir; }
+
+        /// <summary>Held for the life of the process. The kernel drops the lock when the process
+        /// dies however it dies, so a crash can never leave a stale lock behind.</summary>
+        static FileStream _instanceLock;
+
+        /// <summary>Exclusive lock on StateDir/service.lock. A second process waits up to 30 s
+        /// (a redeploy's old process may still be dying), then gives up. If the lock cannot be
+        /// created at all the service runs unguarded rather than not at all.</summary>
+        static bool AcquireInstanceLock()
+        {
+            string path = Path.Combine(StateDir, "service.lock");
+            for (int i = 0; i < 30; i++)
+            {
+                try
+                {
+                    Directory.CreateDirectory(StateDir);
+                    _instanceLock = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                    _lockState = "held";
+                    return true;
+                }
+                catch (IOException) { Thread.Sleep(1000); }
+                catch (Exception e)
+                {
+                    _lockState = "UNAVAILABLE:" + e.GetType().Name;
+                    L("instance lock unavailable (" + e.GetType().Name + "), running unguarded");
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>Record this start; if the service is crash-looping (StartStorm), stay ALIVE but
+        /// idle - no capture calls - until the cooldown runs out, then return so Run() starts
+        /// normally. The strip follows idleBehavior: black holds black, release sends nothing so
+        /// WLED shows its own preset. Opening the TV menu (it sends "run", as does "Resume capture")
+        /// ends the cooldown early: an explicit user start.
+        /// Returns the config to continue with (settings may change during the cooldown).</summary>
+        static Config CrashStormGuard(Config cfg)
+        {
+            List<long> starts;
+            long now = ServiceHeartbeat.UnixMs(DateTime.UtcNow);
+            string path = Path.Combine(StateDir, "service-starts.txt");
+            try
+            {
+                starts = StartStorm.Recent(File.Exists(path) ? StartStorm.Parse(File.ReadAllLines(path)) : null, now);
+                starts.Add(now);
+                File.WriteAllLines(path, StartStorm.Format(starts));
+            }
+            catch (Exception e)
+            {
+                _stormState = "UNAVAILABLE:" + e.GetType().Name;
+                L("start history unavailable (" + e.GetType().Name + "): storm guard off");
+                return cfg;
+            }
+
+            string counted = starts.Count + "/" + StartStorm.MaxStarts + "in" + StartStorm.WindowMs / 1000 + "s";
+            _stormState = counted;
+            if (!StartStorm.InCooldown(starts, now)) return cfg;
+
+            _stormState = counted + ":COOLDOWN";
+            L("CRASH STORM: " + starts.Count + " starts in " + StartStorm.WindowMs / 1000 + " s - no capture for " +
+              StartStorm.CooldownMs / 1000 + " s (idleBehavior=" + cfg.IdleBehavior + ")");
+            try { Post(cfg, BuildReport(cfg, "", null, "", null, "cooldown", new Stats())); } catch { }
+            long revision = LocalSettings.Revision;
+            while (!_stopping && StartStorm.InCooldown(starts, ServiceHeartbeat.UnixMs(DateTime.UtcNow)))
+            {
+                if (_uiStartRequested)
+                {
+                    _uiStartRequested = false;
+                    L("crash-storm cooldown ended early from the menu");
+                    break;
+                }
+                if (revision != LocalSettings.Revision)
+                {
+                    revision = LocalSettings.Revision;
+                    cfg = ReadConfig(); _cfg = cfg;
+                }
+                bool black = cfg.IdleBehavior == "black";
+                if (black) HoldBlackout(cfg, "crash-storm cooldown: holding black");
+                IdleState = black ? "blanked" : "released"; IdleReason = "crash cooldown";
+                long leftSec = (starts[starts.Count - 1] + StartStorm.CooldownMs - ServiceHeartbeat.UnixMs(DateTime.UtcNow)) / 1000;
+                string status = "crash-storm cooldown: no capture for " + Math.Max(0, leftSec) + " s";
+                // "paused" keeps the menu's handshake fresh and offers "Resume capture".
+                ServiceHeartbeat.Publish("paused", 0, 0, status, true);
+                LocalSettings.LiveStatus = new Dictionary<string, object> {
+                    {"version", Version}, {"status", status}, {"paused", true},
+                    {"output_enabled", cfg.OutputEnabled}, {"idle_state", IdleState}, {"idle_reason", IdleReason},
+                    {"source", "none"}, {"pipeline", cfg.Pipeline}, {"mode", cfg.Mode},
+                    {"supervision", SupervisionReport()}
+                };
+                Thread.Sleep(1000);
+            }
+            _stormState = counted + ":cooldown-over";
+            if (!_stopping) L("cooldown over: starting normally");
+            return cfg;
+        }
+
+        /// <summary>Last successful control fetch (UTC ticks; Interlocked, written by the I/O worker).
+        /// A pause exists only to protect a redeploy the controller is running; if the controller has
+        /// been unreachable this long, the pause is orphaned and capture resumes.</summary>
+        static long _ctrlOkTicks = DateTime.UtcNow.Ticks;
+        const int PauseOrphanSec = 120;
+        static void NoteControlOk() { Interlocked.Exchange(ref _ctrlOkTicks, DateTime.UtcNow.Ticks); }
+        static bool PauseOrphaned()
+        {
+            return (DateTime.UtcNow - new DateTime(Interlocked.Read(ref _ctrlOkTicks), DateTimeKind.Utc)).TotalSeconds > PauseOrphanSec;
+        }
+    }
+}

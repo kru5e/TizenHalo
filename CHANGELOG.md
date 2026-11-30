@@ -2,6 +2,9 @@
 
 ## 1.3.1-kru5e (fork)
 - Shadow chroma fade from TizenAmbilight v9 (removes the green/teal cast in dark scenes).
+- Self-heal from TizenAmbilight v10: the TV restarts the service after a crash; single instance; crash-storm cooldown (release or black per idleBehavior).
+- A control-channel `pause` expires after 120 s without a reply from the control URL; `shutdown=1` is ignored in the first control body a process sees.
+- `/api/status` adds `supervision`.
 
 ## 1.3.0-kru5e (fork)
 - HyperHDR pipeline: linear-light mean, per-channel gamma, backlight floor, spring smoothing on a 50/60 Hz clock, anti-flicker.

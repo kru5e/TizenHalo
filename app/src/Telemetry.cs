@@ -87,7 +87,8 @@ namespace TizenAmbilight
                 ,{"idle_state",IdleState},{"idle_reason",IdleReason},
                 {"source",IdleState=="sending"?(cfg.CaptureBackend==PpiCapture.BackendName||_ppiAuto?"ppi":"video_plane"):"none"}
                 ,{"pipeline",cfg.Pipeline},{"mode",cfg.Mode},{"active_mode",cfg.Pipeline=="hyperhdr"?ActiveModeName:""},
-                {"linear_stride",LinearStride},{"spring_fps",SpringOutput.ActualFps}
+                {"linear_stride",LinearStride},{"spring_fps",SpringOutput.ActualFps},
+                {"supervision",SupervisionReport()}
             };
             if (st.Window.Elapsed.TotalSeconds < cfg.StatsIntervalSec) return;
 
@@ -104,6 +105,7 @@ namespace TizenAmbilight
                 { "version", Version },
                 { "ts_utc", DateTime.UtcNow.ToString("o") },
                 { "phase", "stats" },
+                { "supervision", SupervisionReport() },
                 { "window_sec", windowSec },
                 { "frames_this_window", st.WindowFrames },
                 { "capture_ok", st.CaptureOk },

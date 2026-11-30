@@ -235,7 +235,7 @@ namespace TizenAmbilight
                     {
                         swCtrl.Restart();
                         string b = HttpGet(cfg.ControlUrl);
-                        if (b != null) _ctrlBody = b;
+                        if (b != null) { _ctrlBody = b; NoteControlOk(); }
                     }
                     if (swPower.ElapsedMilliseconds >= PowerPollCacheMs)
                     {

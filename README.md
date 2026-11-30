@@ -121,7 +121,8 @@ The status line on the settings page and `http://<tv-ip>:8793/api/status` show w
 
 ## License and credits
 
-MIT, see [LICENSE](LICENSE). Based on TizenAmbilight by Ritwick Verma (MIT). The QR code in the TV menu
+MIT, see [LICENSE](LICENSE). Based on TizenAmbilight by Ritwick Verma (MIT); fixes from
+TizenAmbilight v9 and v10 (shadow chroma fade, self-heal supervision) were ported in 1.3.1 (MIT). The QR code in the TV menu
 uses [Net.Codecrete.QrCodeGenerator](https://github.com/manuelbl/QrCodeGenerator) (MIT).
 
 TizenHalo is an independent project, not affiliated with or endorsed by Samsung, WLED or Philips.

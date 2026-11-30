@@ -67,6 +67,7 @@ class Program
         HaApiTests.Run();
         SpringOutputTests.Run();
         ShadowChromaFadeTests.Run();
+        SupervisionTests.Run();
         Check(LaunchRouting.Resolve("io.github.tenda96.TizenHalo")==LaunchRole.Menu,"Icon must select menu");
         Check(LaunchRouting.Resolve("io.github.tenda96.TizenHalo.Service")==LaunchRole.CaptureService,"Service must never select menu");
         foreach(string unexpected in new string[]{null,"","io.github.tenda96.TizenHalo.Other"}) {
