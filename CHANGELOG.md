@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.2-kru5e (fork)
+
+- AirPlay fallback: when the video plane keeps answering "not ready" (rc=-1) for 3 s while an AirPlay
+  session is active on the TV, the ppi_ve hardware sampler carries the strip (as for DRM). The session is
+  read from the TV's own AirPlay receiver (127.0.0.1:7000/info, statusFlags bit 0x800); menus and the home
+  screen are not affected. Setting `ppiOnNotReady`: `airplay` (default), `off`, `on`; also settable via
+  `POST /api/ha` as `ppi_on_not_ready`. Status shows `airplay_active`, `airplay_flags`, `ppi_reason`.
+
 ## 1.3.1-kru5e (fork)
 - Shadow chroma fade from TizenAmbilight v9 (removes the green/teal cast in dark scenes).
 - Self-heal from TizenAmbilight v10: the TV restarts the service after a crash; single instance; crash-storm cooldown (release or black per idleBehavior).

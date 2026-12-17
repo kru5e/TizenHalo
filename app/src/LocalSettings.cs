@@ -35,7 +35,8 @@ namespace TizenAmbilight
                 {"adaptiveGamma",false},{"bars",true},{"barRows",true},{"barThresh",18},{"barTest",0},
                 {"punch",0},{"enableLegacyControl",false},
                 {"idleBehavior","release"},{"releaseAfterMs",5000},
-                {"pipeline","hyperhdr"},{"mode","auto"},{"hyperGamma",1.5},{"backlight",0.0039}
+                {"pipeline","hyperhdr"},{"mode","auto"},{"hyperGamma",1.5},{"backlight",0.0039},
+                {"ppiOnNotReady","airplay"}
             };
         }
 
@@ -184,6 +185,12 @@ namespace TizenAmbilight
                 {
                     string v=kv.Value as string;
                     if(v!="hyperhdr"&&v!="classic") throw new ArgumentException("pipeline: use hyperhdr or classic");
+                    next[kv.Key]=v;
+                }
+                else if(kv.Key=="ppiOnNotReady")
+                {
+                    string v=NotReadyFallback.Parse(kv.Value);
+                    if(v==null) throw new ArgumentException("ppiOnNotReady: use off, airplay or on");
                     next[kv.Key]=v;
                 }
                 else if(kv.Key=="mode")

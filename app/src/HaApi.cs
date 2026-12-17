@@ -23,7 +23,9 @@ namespace TizenAmbilight
                 {"active_mode", Convert.ToString(Get(live, "active_mode", ""), CultureInfo.InvariantCulture)},
                 {"capture_fps", Math.Round(Convert.ToDouble(Get(live, "fps", 0.0), CultureInfo.InvariantCulture), 1)},
                 {"output_enabled", Convert.ToBoolean(Get(settings, "outputEnabled", true), CultureInfo.InvariantCulture)},
-                {"brightness", (int)Math.Round(gain * 100)}
+                {"brightness", (int)Math.Round(gain * 100)},
+                {"ppi_on_not_ready", Convert.ToString(Get(settings, "ppiOnNotReady", "airplay"), CultureInfo.InvariantCulture)},
+                {"airplay_active", Convert.ToBoolean(Get(live, "airplay_active", false), CultureInfo.InvariantCulture)}
             };
         }
 
@@ -50,6 +52,12 @@ namespace TizenAmbilight
                     string v = kv.Value as string;
                     if (v != "auto" && v != "film" && v != "standard" && v != "game") throw new ArgumentException("mode: auto, film, standard or game");
                     patch["mode"] = v;
+                }
+                else if (kv.Key == "ppi_on_not_ready")
+                {
+                    string v = NotReadyFallback.Parse(kv.Value);
+                    if (v == null) throw new ArgumentException("ppi_on_not_ready: off, airplay, on (or true/false)");
+                    patch["ppiOnNotReady"] = v;
                 }
                 else if (kv.Key == "pipeline")
                 {

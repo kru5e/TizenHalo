@@ -19,6 +19,9 @@ namespace TizenAmbilight
         const int PpiEnterStreak = 3;
 
         static bool _ppiAuto;
+        /// <summary>True while _ppiAuto was engaged by a long rc=-1 ("not ready") run, not by DRM.</summary>
+        static bool _ppiFromNotReady;
+        static DateTime _notReadySinceUtc = DateTime.MinValue;
         static int _drmStreak;
         static ZoneColors _ppiRaw;
         static DateTime _ppiInitTryUtc = DateTime.MinValue;

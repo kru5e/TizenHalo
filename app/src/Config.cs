@@ -65,6 +65,7 @@ namespace TizenAmbilight
             public int ReleaseAfterMs;       // hold last colours this long before releasing to WLED
             public string Pipeline;      // "hyperhdr" (fork default) or "classic"
             public string Mode;          // "auto" | "film" | "standard" | "game"
+            public string PpiOnNotReady; // "off" | "airplay" (default) | "on": ppi sampler when the plane stays rc=-1
             public double HyperGamma;    // per-channel gamma after sRGB encode (hyperhdr)
             public double Backlight;     // per-channel floor 0..0.1 (hyperhdr)
             public string Endpoint;     // telemetry collector base URL
@@ -292,6 +293,7 @@ namespace TizenAmbilight
             c.Pipeline = PrefString("pipeline", "hyperhdr") == "classic" ? "classic" : "hyperhdr";
             string m = PrefString("mode", "auto");
             c.Mode = (m == "film" || m == "standard" || m == "game") ? m : "auto";
+            c.PpiOnNotReady = NotReadyFallback.Parse(PrefString("ppiOnNotReady", "airplay")) ?? "airplay";
             c.HyperGamma = Math.Max(0.5, Math.Min(3.0, PrefDouble("hyperGamma", 1.5)));
             c.Backlight = Math.Max(0.0, Math.Min(0.1, PrefDouble("backlight", 0.0039)));
             if (c.AlphaFast < 0.02) c.AlphaFast = 0.02;

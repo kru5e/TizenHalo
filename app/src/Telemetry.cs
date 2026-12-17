@@ -88,7 +88,9 @@ namespace TizenAmbilight
                 {"source",IdleState=="sending"?(cfg.CaptureBackend==PpiCapture.BackendName||_ppiAuto?"ppi":"video_plane"):"none"}
                 ,{"pipeline",cfg.Pipeline},{"mode",cfg.Mode},{"active_mode",cfg.Pipeline=="hyperhdr"?ActiveModeName:""},
                 {"linear_stride",LinearStride},{"spring_fps",SpringOutput.ActualFps},
-                {"supervision",SupervisionReport()}
+                {"supervision",SupervisionReport()},
+                {"ppi_on_not_ready",cfg.PpiOnNotReady},{"airplay_active",AirPlayProbe.Active},
+                {"airplay_flags",AirPlayProbe.LastFlags},{"ppi_reason",_ppiAuto?(_ppiFromNotReady?"not-ready":"drm"):""}
             };
             if (st.Window.Elapsed.TotalSeconds < cfg.StatsIntervalSec) return;
 

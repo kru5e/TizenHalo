@@ -219,6 +219,7 @@ namespace TizenAmbilight
             if (!AcquireInstanceLock()) { L("another instance holds the lock: exiting"); Environment.Exit(0); }
             cfg = CrashStormGuard(cfg);
             if (_stopping) return;
+            AirPlayProbe.Start();
             FramePacer.Measure();
             StartupTrace.Send("service-timer-ready");
             L("Pacing: Thread.Sleep(1)="+FramePacer.ManagedSleep1Ms.ToString("0.00")+
@@ -604,6 +605,17 @@ namespace TizenAmbilight
                         bool usePpi = forcePpi;
                         if (!forcePpi)
                         {
+                            // AirPlay-gated fallback for a plane that stays rc=-1 (AirPlay covers): leave it
+                            // as soon as it is no longer allowed (setting changed, AirPlay session ended).
+                            AirPlayProbe.Wanted = cfg.PpiOnNotReady == "airplay";
+                            if (_ppiAuto && _ppiFromNotReady && !NotReadyFallback.Allowed(cfg.PpiOnNotReady, AirPlayProbe.Active))
+                            {
+                                _ppiAuto = false; _ppiFromNotReady = false; st.PpiSwitches++;
+                                _notReadySinceUtc = DateTime.MinValue;
+                                PpiCapture.Park();
+                                L("not-ready fallback no longer allowed (ppiOnNotReady=" + cfg.PpiOnNotReady +
+                                  ", airplay=" + AirPlayProbe.Active + "): back to the video plane (ppi switches=" + st.PpiSwitches + ")");
+                            }
                             // The plane is probed every iteration while it is the source (a rejected call costs
                             // ~0.1 ms). While the sampler carries the strip the probe is limited to 2/s: the
                             // first rc=0 is the signal to hand the strip back, and there is no reason to ask
@@ -620,9 +632,10 @@ namespace TizenAmbilight
                             if (vr.HasFrame)
                             {
                                 _drmStreak = 0;
+                                _notReadySinceUtc = DateTime.MinValue;
                                 if (_ppiAuto)
                                 {
-                                    _ppiAuto = false; st.PpiSwitches++;
+                                    _ppiAuto = false; _ppiFromNotReady = false; st.PpiSwitches++;
                                     PpiCapture.Park();
                                     L("video plane returned rc=0 again: back to the video plane (ppi switches=" + st.PpiSwitches + ")");
                                 }
@@ -635,8 +648,23 @@ namespace TizenAmbilight
                                 if (_drmStreak < 1000000) _drmStreak++;     // telemetry value; bounded
                                 if (!_ppiAuto && _drmStreak >= PpiEnterStreak && EnsurePpi(cfg))
                                 {
-                                    _ppiAuto = true; st.PpiSwitches++;
+                                    _ppiAuto = true; _ppiFromNotReady = false; st.PpiSwitches++;
                                     L("video plane rc=-4 x" + _drmStreak + " (DRM): falling back to the ppi_ve hardware sampler");
+                                }
+                            }
+                            else if (!ReferenceEquals(vr, PlaneAssumedLocked))
+                            {
+                                // rc=-1/-2 "not ready". Normally a short post-start burst (ignored, see above);
+                                // during AirPlay it can last the whole session. Only a run of at least
+                                // NotReadyFallback.EnterAfterMs, and only where ppiOnNotReady allows it, hands over.
+                                DateTime now = DateTime.UtcNow;
+                                if (_notReadySinceUtc == DateTime.MinValue) _notReadySinceUtc = now;
+                                double nrMs = (now - _notReadySinceUtc).TotalMilliseconds;
+                                if (!_ppiAuto && NotReadyFallback.ShouldEnter(cfg.PpiOnNotReady, AirPlayProbe.Active, nrMs) && EnsurePpi(cfg))
+                                {
+                                    _ppiAuto = true; _ppiFromNotReady = true; st.PpiSwitches++;
+                                    L("video plane rc=" + vr.Rc + " for " + (int)nrMs + " ms (ppiOnNotReady=" + cfg.PpiOnNotReady +
+                                      ", airplay=" + AirPlayProbe.Active + "): falling back to the ppi_ve hardware sampler");
                                 }
                             }
                             usePpi = _ppiAuto && !vr.HasFrame;

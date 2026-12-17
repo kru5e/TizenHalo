@@ -205,3 +205,14 @@ and layout values are retained. The sampler selects the first complete `ppi_ve`,
 Availability of symbols is not proof of working measurements. See [native contracts](CAPTURE-CONTRACTS.md).
 
 A few more developer-only keys are read in `app/src/Config.cs`.
+
+## AirPlay fallback (`ppiOnNotReady`)
+
+During AirPlay the video plane can stay "not ready" (rc=-1) for the whole session, so the strip would
+stay dark although a cover is on screen. With `ppiOnNotReady=airplay` (default) the service reads the
+TV's AirPlay receiver (`http://127.0.0.1:7000/info`, binary plist, `statusFlags` bit `0x800` = session
+active) every 2 s, and after 3 s of "not ready" during a session it hands the strip to the ppi_ve
+hardware sampler. It returns to the video plane on the first real frame or when the session ends.
+`off` disables this; `on` also applies it outside AirPlay (menus, home screen). Home Assistant can set
+it with `{"ppi_on_not_ready": "off" | "airplay" | "on"}` (or `true`/`false`) on `POST /api/ha`.
+
