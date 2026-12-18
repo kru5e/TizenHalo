@@ -210,12 +210,21 @@ A few more developer-only keys are read in `app/src/Config.cs`.
 
 HyperHDR pipeline only. A white or grey screen drives every LED channel to full, and on an RGBW strip
 with WLED auto-white also the white LED. The limiter scales only the white part of each colour,
-min(R,G,B), after gamma and saturation: white ends at the limit, a fully saturated colour is unchanged,
-and a pastel gets darker and more saturated. `whiteLimit` (0.2-1, default 0.7, 1 = off) applies normally;
+whiteness min/max, after gamma and saturation: the colour is multiplied by 1 - (1 - limit) * min/max, so
+white ends at the limit, a fully saturated colour is unchanged, and a pastel gets darker while keeping its
+hue and saturation. `whiteLimit` (0.2-1, default 0.7, 1 = off) applies normally;
 `whiteLimitAirplay` (default 0.45) replaces it while an AirPlay cover is carried by the ppi sampler.
 Saturation in this pipeline is `calSat` (the `saturation` key only affects the classic pipeline).
 Home Assistant: `{"white_limit": 70, "white_limit_airplay": 45, "saturation": 130}` on `POST /api/ha`
 (percent; 20-100, 20-100, 0-300).
+
+## Vibrance (`vibrance`)
+
+HyperHDR pipeline only, applied before the white limiter. Saturation about the max channel by
+k = 1 + vibrance * (1 - s)^2 * max, with s = (max - min) / max. Pale, bright colours gain the most, colours
+that are already saturated barely change (a pure colour not at all), dark tones stay calm and greys stay
+neutral. Default 1.0, 0 = off, up to 3. Use it instead of a high `calSat`, which pushes every colour,
+saturated ones included. Home Assistant: `{"vibrance": 100}` (percent, 0-300).
 
 ## Room light (`ambientMin`, `luxDark`, `luxBright`)
 

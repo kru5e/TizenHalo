@@ -73,35 +73,63 @@ namespace TizenAmbilight
         static float Clamp01(double v) { return v <= 0 ? 0f : v >= 1 ? 1f : (float)v; }
 
         /// <summary>Linear in → encoded out. Order: target-colour matrix, channel strength, gain (all
-        /// linear), sRGB encode, gamma, saturation (calSat, about the max channel), white limiter, backlight floor.</summary>
+        /// linear), sRGB encode, gamma, saturation (calSat, about the max channel), vibrance, white limiter, backlight floor.</summary>
         public static void Process(ref float r, ref float g, ref float b,
                                    double calRed, double calGreen, double calBlue, double calSat,
                                    int redTo, int greenTo, int blueTo,
                                    double gain, double gamma, double backlight)
         {
             Process(ref r, ref g, ref b, calRed, calGreen, calBlue, calSat, redTo, greenTo, blueTo,
-                    gain, gamma, backlight, 1.0);
+                    gain, gamma, backlight, 1.0, 0.0);
         }
 
-        /// <summary>White limiter, on encoded values. The white part of a colour is its smallest
-        /// channel; only that part is scaled by <paramref name="limit"/>. Pure white ends at the limit,
-        /// a fully saturated colour (one channel at 0) is untouched, and a pastel loses brightness and
-        /// gains saturation. On an RGBW strip whose controller derives W from min(R,G,B) (WLED
-        /// auto-white) this is exactly the part that drives the extra white LED. 1 = off.</summary>
+        /// <summary>Vibrance, on encoded values: saturation about the max channel by
+        /// k = 1 + vibrance * (1 - s)^2 * max, where s = (max - min) / max. Pale, bright colours gain the
+        /// most; already saturated colours barely move (a pure colour not at all), dark tones stay calm,
+        /// and greys stay neutral. 0 = off.</summary>
+        public static void Vibrance(ref float r, ref float g, ref float b, double vibrance)
+        {
+            if (vibrance <= 0.0) return;
+            float mx = Math.Max(r, Math.Max(g, b));
+            if (mx <= 0f) return;
+            float s = (mx - Math.Min(r, Math.Min(g, b))) / mx;
+            float u = 1f - s;
+            float k = 1f + (float)vibrance * u * u * mx;
+            r = Clamp01(mx + (r - mx) * k);
+            g = Clamp01(mx + (g - mx) * k);
+            b = Clamp01(mx + (b - mx) * k);
+        }
+
+        /// <summary>White limiter, on encoded values. The whiteness of a colour is min/max of its
+        /// channels; the whole colour is scaled by 1 - (1 - limit) * whiteness. Pure white ends at the
+        /// limit, a fully saturated colour (one channel at 0) is untouched, and a pastel gets dimmer
+        /// while keeping its hue and saturation (all channels scale together, so a muted red stays
+        /// muted instead of turning into a pure red). On an RGBW strip with WLED auto-white this also
+        /// lowers min(R,G,B), the part that drives the white LED. 1 = off.</summary>
         public static void LimitWhite(ref float r, ref float g, ref float b, double limit)
         {
             if (limit >= 1.0) return;
             if (limit < 0.0) limit = 0.0;
-            float w = Math.Min(r, Math.Min(g, b));
-            if (w <= 0f) return;
-            float cut = w * (float)(1.0 - limit);
-            r -= cut; g -= cut; b -= cut;
+            float mx = Math.Max(r, Math.Max(g, b));
+            if (mx <= 0f) return;
+            float w = Math.Min(r, Math.Min(g, b)) / mx;
+            float k = 1f - (float)(1.0 - limit) * w;
+            r *= k; g *= k; b *= k;
         }
 
         public static void Process(ref float r, ref float g, ref float b,
                                    double calRed, double calGreen, double calBlue, double calSat,
                                    int redTo, int greenTo, int blueTo,
                                    double gain, double gamma, double backlight, double whiteLimit)
+        {
+            Process(ref r, ref g, ref b, calRed, calGreen, calBlue, calSat, redTo, greenTo, blueTo,
+                    gain, gamma, backlight, whiteLimit, 0.0);
+        }
+
+        public static void Process(ref float r, ref float g, ref float b,
+                                   double calRed, double calGreen, double calBlue, double calSat,
+                                   int redTo, int greenTo, int blueTo,
+                                   double gain, double gamma, double backlight, double whiteLimit, double vibrance)
         {
             double lr = r, lg = g, lb = b;
             if (redTo != 0xFF0000 || greenTo != 0x00FF00 || blueTo != 0x0000FF)
@@ -125,6 +153,7 @@ namespace TizenAmbilight
                 eg = Clamp01(mx + (eg - mx) * calSat);
                 eb = Clamp01(mx + (eb - mx) * calSat);
             }
+            Vibrance(ref er, ref eg, ref eb, vibrance);
             LimitWhite(ref er, ref eg, ref eb, whiteLimit);
             float floor = (float)backlight;
             r = Math.Max(er, floor); g = Math.Max(eg, floor); b = Math.Max(eb, floor);

@@ -46,8 +46,8 @@ static class HyperColorTests
         Check(r == 1f && g == 0f && Near(b, 0.3, 1e-6), "white limiter: saturated colour untouched");
         r = 1f; g = 0.6f; b = 0.6f;
         HyperColor.LimitWhite(ref r, ref g, ref b, 0.5);
-        Check(Near(r, 0.7, 1e-6) && Near(g, 0.3, 1e-6) && Near(b, 0.3, 1e-6), "white limiter: pastel gets darker and more saturated");
-        Check((r - g) / r > (1f - 0.6f) / 1f, "white limiter raises saturation of pastels");
+        Check(Near(r, 0.7, 1e-6) && Near(g, 0.42, 1e-6) && Near(b, 0.42, 1e-6), "white limiter: pastel gets darker");
+        Check(Near((r - g) / r, 0.4, 1e-5), "white limiter keeps the saturation of pastels (muted red stays muted)");
         r = 0.8f; g = 0.8f; b = 0.8f;
         HyperColor.LimitWhite(ref r, ref g, ref b, 1.0);
         Check(r == 0.8f, "white limiter 1 = off");
@@ -79,6 +79,22 @@ static class HyperColorTests
         Check(TvLight.AmbientFactor(0, 5, 150, 1.0) == 1.0, "ambientMin 1 = off");
         var hp2 = HaApi.ToPatch(new Dictionary<string, object> { { "ambient_min", 40L } });
         Check(Near((double)hp2["ambientMin"], 0.4, 1e-9), "HA ambient_min percent");
+        // vibrance: pale bright colours gain, saturated ones do not
+        r = 1f; g = 0f; b = 0f; HyperColor.Vibrance(ref r, ref g, ref b, 1.0);
+        Check(r == 1f && g == 0f && b == 0f, "vibrance: pure colour untouched");
+        r = 0.8f; g = 0.8f; b = 0.8f; HyperColor.Vibrance(ref r, ref g, ref b, 1.0);
+        Check(r == 0.8f && g == 0.8f && b == 0.8f, "vibrance: grey stays neutral");
+        Func<float, float, float, float> sat = (x, y, z) => (Math.Max(x, Math.Max(y, z)) - Math.Min(x, Math.Min(y, z))) / Math.Max(x, Math.Max(y, z));
+        r = 1f; g = 0.8f; b = 0.8f; HyperColor.Vibrance(ref r, ref g, ref b, 1.0);
+        float paleGain = sat(r, g, b) / 0.2f;
+        r = 0.85f; g = 0.45f; b = 0.5f; float s0 = sat(r, g, b); HyperColor.Vibrance(ref r, ref g, ref b, 1.0);
+        float mutedGain = sat(r, g, b) / s0;
+        Check(paleGain > 1.5f && mutedGain < 1.3f && mutedGain > 1.0f, "vibrance: pale gains much, muted red little (" + paleGain + "/" + mutedGain + ")");
+        r = 0.25f; g = 0.2f; b = 0.2f; HyperColor.Vibrance(ref r, ref g, ref b, 1.0);
+        Check(sat(r, g, b) / 0.2f < 1.25f, "vibrance: dark tones stay calm");
+        r = 1f; g = 0.8f; b = 0.8f; HyperColor.Vibrance(ref r, ref g, ref b, 0.0);
+        Check(g == 0.8f, "vibrance 0 = off");
+        Check(Near((double)HaApi.ToPatch(new Dictionary<string, object> { { "vibrance", 150L } })["vibrance"], 1.5, 1e-9), "HA vibrance percent");
         Console.WriteLine("PASS: hyper colour");
     }
 }

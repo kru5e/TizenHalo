@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.5-kru5e (fork)
+
+- White limiter keeps hue and saturation: the whole colour is scaled by 1 - (1 - limit) * min/max instead
+  of cutting the white part, so a muted red stays muted instead of turning into a pure red.
+- Vibrance (`vibrance`, default 1.0, 0 = off): saturation about the max channel by
+  1 + vibrance * (1 - s)^2 * max. Pale, bright colours gain the most, saturated colours barely move, dark
+  tones and greys stay calm. HA: `vibrance` in percent.
+
 ## 1.3.4-kru5e (fork)
 
 - Room-light dimming (HyperHDR pipeline): reads the TV's own ambient colour sensor (lux and colour

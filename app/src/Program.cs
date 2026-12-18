@@ -1089,7 +1089,7 @@ namespace TizenAmbilight
                             float r = lin.R[zi], g = lin.G[zi], b = lin.B[zi];
                             HyperColor.Process(ref r, ref g, ref b, cfg.CalRed, cfg.CalGreen, cfg.CalBlue, cfg.CalSat,
                                                cfg.CalRedTo, cfg.CalGreenTo, cfg.CalBlueTo, cfg.Gain * staleDim * ambient, cfg.HyperGamma, cfg.Backlight,
-                                               whiteLimit);
+                                               whiteLimit, cfg.Vibrance);
                             _hr[zi] = r; _hg[zi] = g; _hb[zi] = b;
                         }
                         object key = Tuple.Create(layout, prof.Sigma);

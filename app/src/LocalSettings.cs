@@ -36,7 +36,7 @@ namespace TizenAmbilight
                 {"punch",0},{"enableLegacyControl",false},
                 {"idleBehavior","release"},{"releaseAfterMs",5000},
                 {"pipeline","hyperhdr"},{"mode","auto"},{"hyperGamma",1.5},{"backlight",0.0039},
-                {"ppiOnNotReady","airplay"},{"whiteLimit",0.7},{"whiteLimitAirplay",0.45},{"ambientMin",0.5},{"luxDark",5},{"luxBright",150}
+                {"ppiOnNotReady","airplay"},{"whiteLimit",0.7},{"whiteLimitAirplay",0.45},{"ambientMin",0.5},{"vibrance",1.0},{"luxDark",5},{"luxBright",150}
             };
         }
 
@@ -134,7 +134,7 @@ namespace TizenAmbilight
             {"barThresh",new[]{17d,40}},{"barTest",new[]{0d,2}},{"punch",new[]{0d,1}}
             ,{"releaseAfterMs",new[]{1000d,60000}},{"hyperGamma",new[]{.5,3}},{"backlight",new[]{0d,.1}}
             ,{"whiteLimit",new[]{.2,1}},{"whiteLimitAirplay",new[]{.2,1}}
-            ,{"ambientMin",new[]{.1,1}},{"luxDark",new[]{0d,1000}},{"luxBright",new[]{1d,5000}}
+            ,{"ambientMin",new[]{.1,1}},{"vibrance",new[]{0d,3}},{"luxDark",new[]{0d,1000}},{"luxBright",new[]{1d,5000}}
         };
         static readonly HashSet<string> Integers=new HashSet<string>{"wledPort","ledCount","mapOffset","outputFps","targetFps","captureWidth","captureHeight","ledsTop","ledsRight","ledsBottom","ledsLeft","barThresh","barTest","releaseAfterMs"};
         static readonly HashSet<string> Booleans=new HashSet<string>{"interpolation","customLayout","manualSides","mapReverse","outputEnabled","precisePacing","adaptiveGamma","bars","barRows","enableLegacyControl"};

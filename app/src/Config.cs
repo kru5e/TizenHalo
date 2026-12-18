@@ -56,6 +56,7 @@ namespace TizenAmbilight
             public double WhiteR, WhiteG, WhiteB;   // per-channel white balance
             public double CalRed, CalGreen, CalBlue, CalSat;   // output colour calibration (all backends)
             public double WhiteLimit, WhiteLimitAirplay;       // hyperhdr: scale for the white part min(r,g,b); 1 = off
+            public double Vibrance;                            // hyperhdr: saturate pale bright colours, leave saturated ones; 0 = off
             public double AmbientMin, LuxDark, LuxBright;      // hyperhdr: dim with room light from the TV sensor; ambientMin 1 = off
             public int CalRedTo, CalGreenTo, CalBlueTo;   // output target colours (hue correction, 0xRRGGBB)
             public double BandFrac;
@@ -367,6 +368,7 @@ namespace TizenAmbilight
             c.WhiteLimitAirplay = Math.Max(0.2, Math.Min(1.0, PrefDouble("whiteLimitAirplay", 0.45)));
             // Room light: the TV's ambient colour sensor (what its adaptive brightness follows). At or below
             // luxDark the strip runs at ambientMin of its brightness, at or above luxBright at full.
+            c.Vibrance   = Math.Max(0.0, Math.Min(3.0, PrefDouble("vibrance", 1.0)));
             c.AmbientMin = Math.Max(0.1, Math.Min(1.0, PrefDouble("ambientMin", 0.5)));
             c.LuxDark    = Math.Max(0.0, Math.Min(1000.0, PrefDouble("luxDark", 5)));
             c.LuxBright  = Math.Max(c.LuxDark + 1, Math.Min(5000.0, PrefDouble("luxBright", 150)));
