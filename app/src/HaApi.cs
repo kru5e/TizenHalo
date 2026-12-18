@@ -33,9 +33,15 @@ namespace TizenAmbilight
                 {"ambient_min", Pct(settings, "ambientMin", 0.5)},
                 {"vibrance", Pct(settings, "vibrance", 1.0)},
                 {"ambient_factor", Math.Round(Convert.ToDouble(Get(live, "ambient_factor", 1.0), CultureInfo.InvariantCulture) * 100)},
-                {"room_lux", Convert.ToDouble(Get(live, "room_lux_smoothed", -1.0), CultureInfo.InvariantCulture)}
+                {"room_lux", Convert.ToDouble(Get(live, "room_lux_smoothed", -1.0), CultureInfo.InvariantCulture)},
+                // true / false, or null while unknown (no controller, standby, output off, first seconds)
+                {"wled_reachable", TriState(live, "wled_reachable")},
+                {"wled_live", Convert.ToBoolean(Get(live, "wled_live", false), CultureInfo.InvariantCulture)}
             };
         }
+
+        static object TriState(Dictionary<string, object> d, string k)
+        { object v; return d != null && d.TryGetValue(k, out v) && v is bool ? v : null; }
 
         static int Pct(Dictionary<string, object> settings, string key, double dflt)
         { return (int)Math.Round(Convert.ToDouble(Get(settings, key, dflt), CultureInfo.InvariantCulture) * 100); }

@@ -52,18 +52,21 @@ namespace TizenAmbilight
             public long FrameBytes = -1;
             public double LastDelta;
             public readonly Stopwatch Window = Stopwatch.StartNew();
-            public readonly DateTime RunStart = DateTime.UtcNow;
+            public readonly DateTime RunStart = MonoClock.UtcNow;
         }
 
         static void MaybePost(Config cfg, string captureDir,
                               ZoneLayout layout, ZoneColors smoothed, Stats st)
         {
+            // The controller is only expected to answer while there is something to deliver.
+            WledHealth.Target=cfg.HasWled?cfg.WledIp:"";
+            WledHealth.Suspended=!cfg.OutputEnabled||_capturePaused||st.PowerState=="standby";
             ServiceHeartbeat.Details=new Dictionary<string,object> {
                 {"fps",st.Window.Elapsed.TotalSeconds>0?st.WindowFrames/st.Window.Elapsed.TotalSeconds:0},
                 {"output_enabled",cfg.OutputEnabled},{"interpolation",cfg.Interpolation},{"output_fps",cfg.Pipeline=="hyperhdr"?SpringOutput.ActualFps:(cfg.Interpolation?InterpolatedOutput.ActualFps:0)},{"target_fps",cfg.TargetFps},{"resolution",st.LastDims},{"hdr_mode",cfg.HdrMode},
                 {"hdr_detected",HdrProbe.Description},{"wled_ip",cfg.WledIp},{"led_count",cfg.LedCount},
                 {"custom_layout",RectLayout.Enabled},{"quick_retries",st.QuickRetries},
-                {"last_frame_age_ms",_lastGoodFrameUtc==DateTime.MinValue?-1:(DateTime.UtcNow-_lastGoodFrameUtc).TotalMilliseconds}
+                {"last_frame_age_ms",_lastGoodFrameUtc==DateTime.MinValue?-1:(MonoClock.UtcNow-_lastGoodFrameUtc).TotalMilliseconds}
             };
             ServiceHeartbeat.Publish(!cfg.OutputEnabled ? "disabled" : _capturePaused ? "paused" : "running",
                                      st.CaptureOk,st.SendOk+InterpolatedOutput.Sent+SpringOutput.Sent,st.LastStatus);
@@ -90,7 +93,10 @@ namespace TizenAmbilight
                 {"linear_stride",LinearStride},{"spring_fps",SpringOutput.ActualFps},
                 {"supervision",SupervisionReport()},
                 {"ppi_on_not_ready",cfg.PpiOnNotReady},{"airplay_active",AirPlayProbe.Active},
-                {"airplay_flags",AirPlayProbe.LastFlags},{"airplay_hint",AirPlayProbe.HintActive(DateTime.UtcNow)},{"white_limit",Math.Round(ActiveWhiteLimit,2)},{"ambient_factor",Math.Round(ActiveAmbient,2)},{"room_lux",TvLight.Lux},{"room_lux_smoothed",Math.Round(TvLight.SmoothedLux,1)},{"room_cct",TvLight.Cct},{"tv_backlight",TvLight.Backlight},{"tv_light_error",TvLight.Error},{"ppi_reason",_ppiAuto?(_ppiFromNotReady?"not-ready":"drm"):""}
+                {"airplay_flags",AirPlayProbe.LastFlags},{"airplay_hint",AirPlayProbe.HintActive(MonoClock.UtcNow)},{"white_limit",Math.Round(ActiveWhiteLimit,2)},{"ambient_factor",Math.Round(ActiveAmbient,2)},{"room_lux",TvLight.Lux},{"room_lux_smoothed",Math.Round(TvLight.SmoothedLux,1)},{"room_cct",TvLight.Cct},{"tv_backlight",TvLight.Backlight},{"tv_light_error",TvLight.Error},{"ppi_reason",_ppiAuto?(_ppiFromNotReady?"not-ready":"drm"):""},
+                {"wled_reachable",WledHealth.Reachable},{"wled_live",WledHealth.Live},{"wled_last_ok_s",WledHealth.LastOkAgeSeconds},
+                {"wled_restarts",WledHealth.Restarts},{"wled_polls_failed",WledHealth.Failed},
+                {"http_accept_errors",Interlocked.Read(ref SettingsServer.AcceptErrors)},{"http_rejected",Interlocked.Read(ref SettingsServer.Rejected)},{"http_error",SettingsServer.Error}
             };
             if (st.Window.Elapsed.TotalSeconds < cfg.StatsIntervalSec) return;
 
@@ -99,7 +105,7 @@ namespace TizenAmbilight
             // so they read a flat ~11 ms while the real frame time swung from ~98 to ~13 ms - a 4.5x
             // change the telemetry could not show. Now they describe the window that just ended.
             double n = st.WindowFrames > 0 ? st.WindowFrames : 0;
-            double runSec = (DateTime.UtcNow - st.RunStart).TotalSeconds;
+            double runSec = (MonoClock.UtcNow - st.RunStart).TotalSeconds;
 
             var w = new Dictionary<string, object>
             {
@@ -255,11 +261,11 @@ namespace TizenAmbilight
                         Math.Round(cfg.AdaptiveGamma ? _adaptGamma : cfg.Gamma, 3) +
                         " gain=" + cfg.Gain;
             double staleMs = (st.LastContentChangeUtc == DateTime.MinValue)
-                ? -1.0 : (DateTime.UtcNow - st.LastContentChangeUtc).TotalMilliseconds;
+                ? -1.0 : (MonoClock.UtcNow - st.LastContentChangeUtc).TotalMilliseconds;
             w["content"] = "unchangedFrames=" + st.ContentUnchanged +
                            " msSinceChange=" + Math.Round(staleMs, 0) +
                            " noFrameMs=" + (_lastGoodFrameUtc == DateTime.MinValue ? -1
-                                            : (long)(DateTime.UtcNow - _lastGoodFrameUtc).TotalMilliseconds);
+                                            : (long)(MonoClock.UtcNow - _lastGoodFrameUtc).TotalMilliseconds);
             w["io"] = "worker=separate-thread controlPollMs=" + ControlPollMs + " httpShared=True";
             w["reactive"] = "blankAfterNoFrameMs=" + BlankAfterNoFrameMs +
                             " powerPollCacheMs=" + PowerPollCacheMs +
@@ -314,7 +320,7 @@ namespace TizenAmbilight
                 { "version", Version },
                 { "ts_utc", DateTime.UtcNow.ToString("o") },
                 { "phase", phase },
-                { "uptime_s", (DateTime.UtcNow - ProcessStartUtc).TotalSeconds },
+                { "uptime_s", (MonoClock.UtcNow - ProcessStartUtc).TotalSeconds },
                 { "config", cfg.ToJson() },
                 { "png_decoder_self_test", selfTest },
                 { "capture_symbol", CaptureApi.Symbol },

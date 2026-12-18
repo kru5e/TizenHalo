@@ -252,5 +252,7 @@ class Program
         TizenHaloLauncher.QrPng.Save("http://192.0.2.10:8793",System.IO.Path.Combine(AppContext.BaseDirectory,"settings-qr.png"));
         Console.WriteLine("PASS: black-bar crop, local persistence, config.json seeding, settings validation, fresh launch handshake, manual sides, QR generated");
         Console.WriteLine("PASS: standard layout at 960x540 and 640x360, DRGB mapping and offset, blackout, ARM32 guard");
+        FuzzFindingsTests.Run();
+        HardeningTests.Run();
     }
 }

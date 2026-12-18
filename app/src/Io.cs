@@ -205,8 +205,8 @@ namespace TizenAmbilight
                 try
                 {
                     cfg=_cfg??cfg;
-                    if(cfg.HdrMode=="auto"&&DateTime.UtcNow>=nextHdrPoll)
-                    { HdrProbe.Poll(); nextHdrPoll=DateTime.UtcNow.AddSeconds(2); }
+                    if(cfg.HdrMode=="auto"&&MonoClock.UtcNow>=nextHdrPoll)
+                    { HdrProbe.Poll(); nextHdrPoll=MonoClock.UtcNow.AddSeconds(2); }
                     // ONCE at startup: record the TV firmware. The capture ABI was reverse-engineered
                     // against one build and the API exposes no version for it, so a firmware upgrade can
                     // change the param layout or the plane format SILENTLY. Recording the validated
@@ -272,7 +272,7 @@ namespace TizenAmbilight
         static long _lastIoErrTicks;
         static bool IoErrGateOpen()
         {
-            long now = DateTime.UtcNow.Ticks;
+            long now = MonoClock.UtcNow.Ticks;
             long prev = Interlocked.Read(ref _lastIoErrTicks);
             if (prev != 0 && (now - prev) < TimeSpan.TicksPerSecond * 5) return false;
             return Interlocked.CompareExchange(ref _lastIoErrTicks, now, prev) == prev;

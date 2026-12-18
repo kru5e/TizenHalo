@@ -51,6 +51,17 @@ namespace TizenAmbilight
                 catch(Exception e) {
                     StartupTrace.Send("service-worker-error",e);
                     ServiceHeartbeat.Publish("error",0,0,e.ToString(),true);
+                    // The capture worker is gone but the settings server would keep the process alive:
+                    // a service that answers and never lights the strip again, until the TV is unplugged.
+                    // Exit abnormally instead, so the platform's auto-restart starts a fresh one; the
+                    // crash-storm guard keeps a failure that repeats from becoming a restart loop
+                    // (about five starts, then ten idle minutes, then the next attempt).
+                    // Only when this start is on the storm guard's record: a failure before that
+                    // point would restart without any brake, so there the process stays up as before.
+                    if(Ambilight.ExitOnWorkerFailure) {
+                        try { Ambilight.L("capture worker failed: "+e); Ambilight.FlushLog(); } catch { }
+                        Environment.Exit(3);
+                    }
                 }
             });
         }
@@ -185,7 +196,7 @@ namespace TizenAmbilight
 
         static Config _cfg;   // set once at startup; read by the shutdown hook
 
-        static readonly DateTime ProcessStartUtc = DateTime.UtcNow;
+        static readonly DateTime ProcessStartUtc = MonoClock.UtcNow;
         // GUARDED BY _logLock. The I/O worker calls L() too (stats POST failures), so this list has
         // two writers and two readers on different threads. List<T> is NOT thread-safe: a concurrent
         // Add during the stats-payload copy throws "Collection was modified", and Add racing
@@ -195,7 +206,7 @@ namespace TizenAmbilight
 
         public static void L(string s)
         {
-            string line = (long)(DateTime.UtcNow - ProcessStartUtc).TotalMilliseconds + "ms " + s;
+            string line = (long)(MonoClock.UtcNow - ProcessStartUtc).TotalMilliseconds + "ms " + s;
             lock (_logLock)
             {
                 Log.Add(line);
@@ -223,6 +234,7 @@ namespace TizenAmbilight
             if (_stopping) return;
             AirPlayProbe.Start();
             TvLight.Start();
+            WledHealth.Start();
             FramePacer.Measure();
             StartupTrace.Send("service-timer-ready");
             L("Pacing: Thread.Sleep(1)="+FramePacer.ManagedSleep1Ms.ToString("0.00")+
@@ -370,7 +382,7 @@ namespace TizenAmbilight
             var paceClock = Stopwatch.StartNew();   // monotonic clock for pacing + smoothing dt
             double frameStartMs = 0;                // paceClock time at the start of the current frame
             double lastSmoothMs = 0;                // paceClock time at the previous smooth stage
-            DateTime lastMeterUtc = DateTime.UtcNow;
+            DateTime lastMeterUtc = MonoClock.UtcNow;
             bool gammaInit = false;
             int lastW = -1, lastH = -1;
             ZoneColors shaped = null;   // per-frame output copy; keeps the EMA state uncontaminated
@@ -405,9 +417,9 @@ namespace TizenAmbilight
                     if(!cfg.OutputEnabled)
                     {
                         InterpolatedOutput.Stop();
-                        if(cfg.IdleBehavior=="black"&&cfg.HasWled&&(DateTime.UtcNow-_lastBlackoutUtc).TotalMilliseconds>=1000) {
+                        if(cfg.IdleBehavior=="black"&&cfg.HasWled&&(MonoClock.UtcNow-_lastBlackoutUtc).TotalMilliseconds>=1000) {
                             WledOutput.SendBlackout(cfg.WledIp,cfg.WledPort,cfg.LedCount);
-                            _lastBlackoutUtc=DateTime.UtcNow;
+                            _lastBlackoutUtc=MonoClock.UtcNow;
                         }
                         IdleState=cfg.IdleBehavior=="black"?"blanked":"released"; IdleReason="output disabled"; ForgetPayload();
                         PpiCapture.Park();
@@ -447,7 +459,18 @@ namespace TizenAmbilight
                         // once WLED's timeout lapsed it flashed its own default ORANGE and stayed that
                         // way for the entire standby - a strip glowing orange while the TV is off.
                         // Rate-limited internally, so calling it every iteration is safe.
+                        bool parkSampler = !powerWasOff;      // once per standby episode: Park can wait on native code
                         if (!powerWasOff) powerWasOff = true;
+                        // No native sampler calls while the panel is off either, and no fallback carried
+                        // across standby: after wake-up every source starts from the video plane again
+                        // (a DRM or AirPlay source re-enters the sampler within seconds).
+                        if (_ppiAuto)
+                        {
+                            _ppiAuto = false; _ppiFromNotReady = false; _drmStreak = 0; st.PpiSwitches++;
+                            _notReadySinceUtc = DateTime.MinValue; parkSampler = true;
+                            L("panel standby: ppi fallback dropped (ppi switches=" + st.PpiSwitches + ")");
+                        }
+                        if (parkSampler && cfg.CaptureBackend != PpiCapture.BackendName) PpiCapture.Park();
                         if (cfg.IdleBehavior == "black")
                             HoldBlackout(cfg, "panel on->standby: strip blanked, holding black (" +
                                               cfg.LedCount + " LEDs)");
@@ -623,12 +646,12 @@ namespace TizenAmbilight
                             // ~0.1 ms). While the sampler carries the strip the probe is limited to 2/s: the
                             // first rc=0 is the signal to hand the strip back, and there is no reason to ask
                             // a DRM-locked plane 25 times a second.
-                            if (_ppiAuto && (DateTime.UtcNow - _lastPlaneProbeUtc).TotalMilliseconds < PlaneProbeWhilePpiMs)
+                            if (_ppiAuto && (MonoClock.UtcNow - _lastPlaneProbeUtc).TotalMilliseconds < PlaneProbeWhilePpiMs)
                                 vr = PlaneAssumedLocked;     // not asked: assume still locked
                             else
                             {
                                 vr = VideoPlaneCapture.Capture();
-                                _lastPlaneProbeUtc = DateTime.UtcNow;
+                                _lastPlaneProbeUtc = MonoClock.UtcNow;
                             }
                             if (!_ppiAuto || vr.Rc != -4 || vr.HasFrame) st.LastStatus = vr.Status;
                             capMs = vr.CaptureMs;
@@ -660,7 +683,7 @@ namespace TizenAmbilight
                                 // rc=-1/-2 "not ready". Normally a short post-start burst (ignored, see above);
                                 // during AirPlay it can last the whole session. Only a run of at least
                                 // NotReadyFallback.EnterAfterMs, and only where ppiOnNotReady allows it, hands over.
-                                DateTime now = DateTime.UtcNow;
+                                DateTime now = MonoClock.UtcNow;
                                 if (_notReadySinceUtc == DateTime.MinValue) _notReadySinceUtc = now;
                                 double nrMs = (now - _notReadySinceUtc).TotalMilliseconds;
                                 if (!_ppiAuto && NotReadyFallback.ShouldEnter(cfg.PpiOnNotReady, AirPlayProbe.Active, nrMs) && EnsurePpi(cfg))
@@ -717,7 +740,7 @@ namespace TizenAmbilight
                             // fed from the per-zone luma (the sampler has no luma plane to histogram)
                             _lastMedianCode = PpiMedianCode(_ppiRaw);
                             double wantGammaP = SceneGammaTarget(_lastMedianCode, cfg);
-                            DateTime nowP = DateTime.UtcNow;
+                            DateTime nowP = MonoClock.UtcNow;
                             if (!gammaInit) { _adaptGamma = wantGammaP; gammaInit = true; }
                             else
                             {
@@ -742,8 +765,8 @@ namespace TizenAmbilight
                             }
                             raw = _ppiRaw;
                             zMs = 0;
-                            ppiDtSec = (DateTime.UtcNow - _lastPpiFrameUtc).TotalSeconds;
-                            _lastPpiFrameUtc = DateTime.UtcNow;
+                            ppiDtSec = (MonoClock.UtcNow - _lastPpiFrameUtc).TotalSeconds;
+                            _lastPpiFrameUtc = MonoClock.UtcNow;
                             if (ppiDtSec < 0.005 || ppiDtSec > 2.0) ppiDtSec = 0.04;
                             goto smoothStage;
                         }
@@ -756,7 +779,7 @@ namespace TizenAmbilight
                             MaybePost(cfg, captureDir, layout, smoothed, st);
                             MaybeBlackout(cfg, st);
                             int vSleepMs;
-                            double goodAge=_lastGoodFrameUtc==DateTime.MinValue?-1:(DateTime.UtcNow-_lastGoodFrameUtc).TotalMilliseconds;
+                            double goodAge=_lastGoodFrameUtc==DateTime.MinValue?-1:(MonoClock.UtcNow-_lastGoodFrameUtc).TotalMilliseconds;
                             if(CaptureRetry.TryDelay(vr,st.ConsecutiveFails,goodAge,cfg.TargetFps,out vSleepMs,VideoPlaneCapture.ActiveMethod))st.QuickRetries++;
                             else {vSleepMs=BackoffSleep(st);BackoffAdvance(st);}
                             CaptureTrace.Sleep(vSleepMs,2,false);
@@ -773,7 +796,7 @@ namespace TizenAmbilight
                         // the gamma that suits this scene's brightness.
                         _lastMedianCode = VideoPlaneCapture.MedianLuma(vr.Y, vr.W, vr.H);
                         double wantGamma = SceneGammaTarget(_lastMedianCode, cfg);
-                        DateTime nowM = DateTime.UtcNow;
+                        DateTime nowM = MonoClock.UtcNow;
                         if (!gammaInit)
                         {
                             _adaptGamma = wantGamma;     // first frame: adopt immediately, no glide
@@ -1078,7 +1101,7 @@ namespace TizenAmbilight
                         // stale fade (frozen picture) stays: it scales the linear gain
                         double dimT = 1.0;
                         if (cfg.StaleMs > 0 && st.LastContentChangeUtc != DateTime.MinValue &&
-                            (DateTime.UtcNow - st.LastContentChangeUtc).TotalMilliseconds > cfg.StaleMs) dimT = cfg.StaleLevel;
+                            (MonoClock.UtcNow - st.LastContentChangeUtc).TotalMilliseconds > cfg.StaleMs) dimT = cfg.StaleLevel;
                         staleDim += (dimT - staleDim) * ((dimT > staleDim) ? 0.35 : 0.06);
                         double whiteLimit = (_ppiAuto && _ppiFromNotReady && AirPlayProbe.Active) ? cfg.WhiteLimitAirplay : cfg.WhiteLimit;
                         ActiveWhiteLimit = (float)whiteLimit;
@@ -1188,7 +1211,7 @@ namespace TizenAmbilight
                     double dimTarget = 1.0;
                     if (cfg.StaleMs > 0 && st.LastContentChangeUtc != DateTime.MinValue)
                     {
-                        double staleAge = (DateTime.UtcNow - st.LastContentChangeUtc).TotalMilliseconds;
+                        double staleAge = (MonoClock.UtcNow - st.LastContentChangeUtc).TotalMilliseconds;
                         if (staleAge > cfg.StaleMs) dimTarget = cfg.StaleLevel;
                     }
                     double dimRamp = (dimTarget > staleDim) ? 0.35 : 0.06;   // snap back, ease down

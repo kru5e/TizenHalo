@@ -7,7 +7,7 @@ namespace TizenAmbilight
     // Shared by the UI and backend, both installed in the SAME Tizen package.
     public static class ServiceHeartbeat
     {
-        public const string Version = "tizenhalo-1.3.7-kru5e";
+        public const string Version = "tizenhalo-1.3.8-kru5e";
         public const string ServiceId = "io.github.tenda96.TizenHalo.Service";
         public const string FileName = "tizenhalo-service-state.json";
         static string _path;
@@ -37,7 +37,7 @@ namespace TizenAmbilight
         }
         public static void Publish(string phase, long captured, long sent, string status, bool force=false)
         {
-            if (_path == null || (!force && (DateTime.UtcNow-_lastWrite).TotalSeconds < 1)) return;
+            if (_path == null || (!force && (MonoClock.UtcNow-_lastWrite).TotalSeconds < 1)) return;
             try
             {
                 var state = new Dictionary<string, object> {
@@ -47,7 +47,7 @@ namespace TizenAmbilight
                 };
                 foreach(var pair in Details)state[pair.Key]=pair.Value;
                 File.WriteAllText(_path, Json.ToJson(state));
-                _lastWrite = DateTime.UtcNow;
+                _lastWrite = MonoClock.UtcNow;
             }
             catch { /* UI must show a timeout if this handshake is unavailable. */ }
         }

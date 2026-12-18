@@ -64,12 +64,53 @@ namespace TizenAmbilight
                         // retain the owner's saved WLED, colors and custom layout.
                         CaptureProfile.Current.NormalizeSaved(saved);
                         StripRemoved(saved);
-                        _values=MergeAndValidate(_values,saved);
+                        string note=DropUnusableController(saved);
+                        if(note!=null) KeepInvalidCopy();
+                        // Keys this version does not know (a newer version wrote the file) are skipped.
+                        var known=Defaults(); var unknown=new List<string>();
+                        foreach(string k in new List<string>(saved.Keys)) if(!known.ContainsKey(k)) { unknown.Add(k); saved.Remove(k); }
+                        try { _values=MergeAndValidate(_values,saved); }
+                        catch(Exception first)
+                        {
+                            // One bad value must not cost every other setting: keep the original file
+                            // aside, take each key on its own and report what was dropped.
+                            KeepInvalidCopy();
+                            var rejected=new List<string>();
+                            _values=Salvage(_values,saved,rejected);
+                            note="Saved settings partly invalid ("+first.Message+"); dropped: "+string.Join(", ",rejected)+"; original kept as "+Path.GetFileName(_path)+".invalid";
+                        }
+                        if(note==null&&unknown.Count>0) note="Ignored unknown saved settings: "+string.Join(", ",unknown);
+                        if(note!=null) Error=note;
                     }
-                    catch(Exception e) { Error="Saved settings are invalid: "+e.Message; }
+                    catch(Exception e)
+                    {
+                        Error="Saved settings are invalid: "+e.Message;
+                        // The next save overwrites the file. Keep the unreadable one beside it, so the
+                        // layout and calibration in it can still be recovered by hand.
+                        KeepInvalidCopy();
+                    }
                 }
                 _revision++;
             }
+        }
+        static void KeepInvalidCopy()
+        { try { if(File.Exists(_path)) File.Copy(_path,_path+".invalid",true); } catch { } }
+        // Order matters: MergeAndValidate also checks cross-field rules against the state so far.
+        static readonly string[] SalvageFirst={"ledCount","ledLayout","ledsTop","ledsRight","ledsBottom","ledsLeft","mapOffset"};
+        static readonly string[] SalvageLast={"layoutMode","customLayout","manualSides"};
+        public static Dictionary<string,object> Salvage(Dictionary<string,object> start,Dictionary<string,object> saved,List<string> rejected)
+        {
+            var order=new List<string>();
+            foreach(string k in SalvageFirst) if(saved.ContainsKey(k)) order.Add(k);
+            foreach(string k in saved.Keys) if(Array.IndexOf(SalvageFirst,k)<0&&Array.IndexOf(SalvageLast,k)<0) order.Add(k);
+            foreach(string k in SalvageLast) if(saved.ContainsKey(k)) order.Add(k);
+            var current=start;
+            foreach(string k in order)
+            {
+                try { current=MergeAndValidate(current,new Dictionary<string,object>{{k,saved[k]}}); }
+                catch(Exception) { rejected.Add(k); }
+            }
+            return current;
         }
         /// <summary>Values from the packaged config.json (for example filled in by an installer form)
         /// become the starting point instead of the built-in defaults. Saved settings still win.
@@ -138,6 +179,67 @@ namespace TizenAmbilight
         };
         static readonly HashSet<string> Integers=new HashSet<string>{"wledPort","ledCount","mapOffset","outputFps","targetFps","captureWidth","captureHeight","ledsTop","ledsRight","ledsBottom","ledsLeft","barThresh","barTest","releaseAfterMs"};
         static readonly HashSet<string> Booleans=new HashSet<string>{"interpolation","customLayout","manualSides","mapReverse","outputEnabled","precisePacing","adaptiveGamma","bars","barRows","enableLegacyControl"};
+        /// <summary>A WLED controller address is a plain dotted IPv4 host address. Rejected: other
+        /// notations the OS parser accepts (octal "0177.0.0.1", a single number, hex), loopback,
+        /// 0.x.x.x, multicast and reserved space, the limited broadcast and the broadcast address of a
+        /// network this TV is on - the strip is one device, and the realtime stream must not be
+        /// pointed at the TV itself or at everybody.</summary>
+        public static bool TryControllerAddress(string text,out IPAddress ip)
+        {
+            ip=null;
+            if(text==null) return false;
+            text=text.Trim();
+            string[] parts=text.Split('.');
+            if(parts.Length!=4) return false;
+            var b=new byte[4];
+            for(int i=0;i<4;i++)
+            {
+                string part=parts[i]; int n=0;
+                if(part.Length==0||part.Length>3||(part.Length>1&&part[0]=='0')) return false;
+                foreach(char c in part) { if(c<'0'||c>'9') return false; n=n*10+(c-'0'); }
+                if(n>255) return false;
+                b[i]=(byte)n;
+            }
+            if(b[0]==0||b[0]==127||b[0]>=224) return false;
+            var candidate=new IPAddress(b);
+            if(IsLocalBroadcast(candidate)) return false;
+            ip=candidate; return true;
+        }
+        /// <summary>A controller address saved by an earlier version that is no longer accepted
+        /// (loopback, broadcast) is dropped on its own. MergeAndValidate would reject the whole file and
+        /// with it the layout and the calibration.</summary>
+        public static string DropUnusableController(Dictionary<string,object> saved)
+        {
+            object v; IPAddress ip;
+            if(saved==null||!saved.TryGetValue("wledIp",out v)) return null;
+            string text=v as string;
+            if(text!=null&&(text.Trim().Length==0||TryControllerAddress(text,out ip))) return null;
+            saved.Remove("wledIp");
+            return "Saved controller address is not usable; enter the WLED address again";
+        }
+        static bool IsLocalBroadcast(IPAddress ip)
+        {
+            try
+            {
+                byte[] a=ip.GetAddressBytes();
+                foreach(var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+                    foreach(var u in ni.GetIPProperties().UnicastAddresses)
+                    {
+                        if(u.Address.AddressFamily!=AddressFamily.InterNetwork||u.IPv4Mask==null) continue;
+                        byte[] own=u.Address.GetAddressBytes(),mask=u.IPv4Mask.GetAddressBytes();
+                        if(mask[3]>=254||(mask[0]|mask[1]|mask[2]|mask[3])==0) continue;   // /31, /32 or no mask: no broadcast address
+                        bool same=true,allOnes=true;
+                        for(int i=0;i<4;i++)
+                        {
+                            if((a[i]&mask[i])!=(own[i]&mask[i])) same=false;
+                            if((a[i]|mask[i])!=255) allOnes=false;
+                        }
+                        if(same&&allOnes) return true;
+                    }
+            }
+            catch { }   // interface data unavailable on this platform: the other checks still apply
+            return false;
+        }
         public static Dictionary<string,object> MergeAndValidate(Dictionary<string,object> current,Dictionary<string,object> patch)
         {
             if(patch==null) throw new ArgumentException("A JSON object is required");
@@ -149,7 +251,7 @@ namespace TizenAmbilight
                 { if(!(kv.Value is bool)) throw new ArgumentException(kv.Key+": must be true or false"); next[kv.Key]=kv.Value; }
                 else if(Ranges.ContainsKey(kv.Key))
                 {
-                    if(kv.Value is string || kv.Value is bool || kv.Value==null) throw new ArgumentException(kv.Key+": number required");
+                    if(!(kv.Value is double||kv.Value is int||kv.Value is long||kv.Value is float||kv.Value is decimal||kv.Value is short||kv.Value is byte)) throw new ArgumentException(kv.Key+": number required");
                     double n=Convert.ToDouble(kv.Value,CultureInfo.InvariantCulture); var range=Ranges[kv.Key];
                     if(double.IsNaN(n)||double.IsInfinity(n)||n<range[0]||n>range[1]||(Integers.Contains(kv.Key)&&n!=Math.Truncate(n)))
                         throw new ArgumentException(kv.Key+": value out of range");
@@ -161,7 +263,7 @@ namespace TizenAmbilight
                     // setting would be rejected on the next start.
                     if(kv.Value is string&&((string)kv.Value).Trim().Length==0) { next[kv.Key]=""; continue; }
                     IPAddress ip;
-                    if(!(kv.Value is string)||!IPAddress.TryParse(((string)kv.Value).Trim(),out ip)||ip.AddressFamily!=AddressFamily.InterNetwork||ip.Equals(IPAddress.Any)||ip.GetAddressBytes()[0]>=224)
+                    if(!(kv.Value is string)||!TryControllerAddress((string)kv.Value,out ip))
                         throw new ArgumentException("Enter the IPv4 address of the WLED controller");
                     next[kv.Key]=ip.ToString();
                 }

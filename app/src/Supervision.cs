@@ -86,6 +86,11 @@ namespace TizenAmbilight
             catch { return ""; }
         }
 
+        /// <summary>True once this start is written to the start history, i.e. once the storm guard can
+        /// brake a restart loop. Before that, and while stopping, a failed worker must not exit.</summary>
+        static volatile bool _startCounted;
+        public static bool ExitOnWorkerFailure { get { return _startCounted && !_stopping; } }
+
         static Config CrashStormGuard(Config cfg)
         {
             List<long> starts;
@@ -107,6 +112,7 @@ namespace TizenAmbilight
                 starts = StartStorm.Recent(File.Exists(path) ? StartStorm.Parse(File.ReadAllLines(path)) : null, now);
                 starts.Add(now);
                 File.WriteAllLines(path, StartStorm.Format(starts));
+                _startCounted = true;
             }
             catch (Exception e)
             {
@@ -160,12 +166,12 @@ namespace TizenAmbilight
         /// <summary>Last successful control fetch (UTC ticks; Interlocked, written by the I/O worker).
         /// A pause exists only to protect a redeploy the controller is running; if the controller has
         /// been unreachable this long, the pause is orphaned and capture resumes.</summary>
-        static long _ctrlOkTicks = DateTime.UtcNow.Ticks;
+        static long _ctrlOkTicks = MonoClock.UtcNow.Ticks;
         const int PauseOrphanSec = 120;
-        static void NoteControlOk() { Interlocked.Exchange(ref _ctrlOkTicks, DateTime.UtcNow.Ticks); }
+        static void NoteControlOk() { Interlocked.Exchange(ref _ctrlOkTicks, MonoClock.UtcNow.Ticks); }
         static bool PauseOrphaned()
         {
-            return (DateTime.UtcNow - new DateTime(Interlocked.Read(ref _ctrlOkTicks), DateTimeKind.Utc)).TotalSeconds > PauseOrphanSec;
+            return (MonoClock.UtcNow - new DateTime(Interlocked.Read(ref _ctrlOkTicks), DateTimeKind.Utc)).TotalSeconds > PauseOrphanSec;
         }
     }
 }

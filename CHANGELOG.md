@@ -1,5 +1,46 @@
 # Changelog
 
+## 1.3.8-kru5e (fork)
+
+Hardening release after a review of the HTTP API, the parsers and the runtime paths.
+
+- Controller reachability: the service polls the WLED controller's `GET /json/info` (every 10 s, own
+  thread, not in standby) and reports `wled_reachable` (`true`/`false`/`null`) and `wled_live` in
+  `/api/status` and `/api/ha`. Until now a controller without power still read as `state: sending`,
+  because DRGB is UDP and nobody notices a packet into the void. `/api/status` also shows
+  `wled_last_ok_s`, `wled_restarts` and `wled_polls_failed`.
+- Settings server, availability:
+  - The `Host` check compares against the address the connection arrived on and the TV's current
+    addresses (looked up every 30 s) instead of a list built once at start. A service started before the
+    network was up (cold boot) or a DHCP change used to answer 403 to everything until the next restart.
+  - A failed `accept()` no longer ends the accept loop (the API stayed dead until a restart); after many
+    failures in a row the listener is rebuilt. `http_accept_errors`, `http_rejected` in `/api/status`.
+  - One deadline of 5 s per request instead of 3 s per read, a thread per connection and at most 16
+    connections: idle or trickling clients can no longer starve Home Assistant's polling.
+  - No exception can leave a connection thread (the socket options were set outside the `try`).
+  - `500` replies no longer echo exception texts.
+- Settings server, validation:
+  - `POST /api/ha` applies `airplay_hint` only after the rest of the body validated.
+  - `wledIp` must be a plain dotted IPv4 host address: loopback, `0.x`, multicast, the broadcast address
+    of a local network and octal/decimal/hex notations are refused.
+- Saved settings load key by key when the file as a whole is rejected: one out-of-range value or a key
+  from another version no longer discards the controller address, the layout and the calibration. The
+  original file is kept as `tizenhalo-settings.json.invalid`, also when it cannot be read at all.
+- PNG decoder: a header that claims more pixels than the compressed data can hold is refused before the
+  output buffer is allocated. JSON writer: `ulong` above `long.MaxValue`. Numeric settings reject lists
+  and objects with a proper error.
+- Timers inside the process use a monotonic clock: the AirPlay hint, hold/release, probes and the
+  heartbeat no longer expire at once or freeze when NTP sets the TV's clock after a cold boot.
+- If the capture worker dies during start-up, the service exits so the platform restarts it instead of
+  staying alive without ever lighting the strip. Only once the start is on the crash-storm guard's
+  record (about five starts, ten idle minutes, next attempt), and never while stopping.
+- A saved controller address that is no longer accepted is dropped on its own at start; layout and
+  calibration are kept.
+- Standby parks the ppi sampler and drops an active ppi fallback, so no native sampler calls run while
+  the panel is off and every source starts from the video plane after wake-up.
+- Tests: host check, accept retry, controller address, reachability decision, monotonic clock, and a
+  loopback test of the real server (access checks, validation, deadline, connection cap, resets).
+
 ## 1.3.7-kru5e (fork)
 
 - AirPlay hint from Home Assistant: `POST /api/ha {"airplay_hint": true}` marks an AirPlay stream the

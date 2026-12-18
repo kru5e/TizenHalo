@@ -123,13 +123,17 @@ namespace TizenAmbilight
                 if (!haveIhdr) throw new InvalidDataException("png: no IHDR chunk");
                 if (width <= 0 || height <= 0)
                     throw new InvalidDataException("png: bad dimensions " + width + "x" + height);
-                if (width > 16384 || height > 16384)
+                if (width > 16384 || height > 16384 || (long)width * height > 16L * 1024 * 1024)
                     throw new InvalidDataException("png: implausible dimensions " + width + "x" + height);
 
                 long expected = (long)height * (1L + (long)width * BytesPerPixel);
 
                 byte[] z = idat.ToArray();
                 if (z.Length < 2) throw new InvalidDataException("png: IDAT stream empty");
+                // deflate cannot expand more than ~1032:1; a header that claims more than the stream can
+                // possibly hold must fail before the output buffer (up to hundreds of MB) is allocated.
+                if (expected > (long)z.Length * 1100L + 1024)
+                    throw new InvalidDataException("png: header dimensions exceed what the IDAT stream can hold");
 
                 // zlib: 2-byte header (CMF+FLG). Drop it, inflate the raw deflate stream.
                 // The trailing 4-byte Adler-32 is simply left unread.

@@ -103,11 +103,25 @@ Measurements are in [TECHNICAL.md](TECHNICAL.md#capture-rate).
 | `pipeline` | `hyperhdr` or `classic`. |
 | `mode` | Selected mode: `auto`, `film`, `standard` or `game`. |
 | `active_mode` | Mode in use right now (empty with `classic`). |
+| `room_lux` | Smoothed room light from the TV's ambient sensor in lux, `-1` when unknown. |
+| `wled_reachable` | `true` when the controller answered `GET /json/info` within the last polls, `false` after two failed polls in a row, `null` while unknown (no controller set, panel in standby, output off, first seconds). |
+| `wled_live` | `true` while WLED itself reports realtime data (`"live": true`). |
+
+`state` describes the capture side only: DRGB is UDP, so the service cannot see whether a packet arrived.
+`sending` together with `wled_reachable: false` means the strip is not there (controller without power,
+off the network, or on another address). An automation can use that to switch the controller's socket
+on, or to raise a notification. The controller is polled every 10 s (every 4 s after a failure) on its
+own thread; nothing is polled in standby, so a socket switched off on purpose with the TV is not an alarm.
 
 `POST /api/ha` with a JSON body sets `output_enabled` (boolean), `brightness` (10–200), `mode` (`auto`, `film`, `standard`, `game`) and/or `pipeline` (`hyperhdr`, `classic`). All fields are optional.
 
 - POST needs `Content-Type: application/json`.
-- The request `Host` must be the TV's IP address or `localhost`; hostnames are refused.
+- The request `Host` must be one of the TV's IPv4 addresses or `localhost`; hostnames are refused, and
+  so is a reverse proxy or NAT that rewrites neither. The check follows the TV's current addresses, so a
+  DHCP change or a service that started before the network was up needs no restart.
+- A request has 5 s in total; at most 16 connections are served at once, further ones are closed.
+- The API has no authentication: every device on the same network can read and change the settings.
+  Keep the TV on a network you trust.
 - `reason` is free text; do not match on it.
 - The POST response reflects the saved settings; `state` updates on the next loop iteration.
 

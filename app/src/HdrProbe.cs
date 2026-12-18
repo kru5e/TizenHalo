@@ -20,14 +20,14 @@ namespace TizenAmbilight
             {
                 int type,rc=avoc_get_hdr_type(out type);
                 if(rc==0&&type>=0&&type<=3)
-                { RawType=type; System.Threading.Interlocked.Exchange(ref _updatedTicks,DateTime.UtcNow.Ticks); Error=""; }
+                { RawType=type; System.Threading.Interlocked.Exchange(ref _updatedTicks,MonoClock.UtcNow.Ticks); Error=""; }
                 else Error="avoc_get_hdr_type rc="+rc+" type="+type;
             }
             catch(Exception e) { Error=e.GetType().Name+": "+e.Message; _missing=true; }
         }
-        public static double AgeMs {get {long t=System.Threading.Interlocked.Read(ref _updatedTicks);return t==0?-1:(DateTime.UtcNow.Ticks-t)/(double)TimeSpan.TicksPerMillisecond;}}
+        public static double AgeMs {get {long t=System.Threading.Interlocked.Read(ref _updatedTicks);return t==0?-1:(MonoClock.UtcNow.Ticks-t)/(double)TimeSpan.TicksPerMillisecond;}}
         public static bool Available
-        { get { return RawType>=0&&(DateTime.UtcNow.Ticks-System.Threading.Interlocked.Read(ref _updatedTicks))<TimeSpan.TicksPerSecond*10; } }
+        { get { return RawType>=0&&(MonoClock.UtcNow.Ticks-System.Threading.Interlocked.Read(ref _updatedTicks))<TimeSpan.TicksPerSecond*10; } }
         public static string Mode
         { get { return !Available?"unknown":RawType==0?"sdr":RawType==2?"hlg":"hdr"; } }
         public static string Description

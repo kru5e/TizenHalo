@@ -44,7 +44,7 @@ namespace TizenAmbilight
                     { "app", AppId }, { "version", Version }, { "phase", "shutdown" },
                     { "ts_utc", DateTime.UtcNow.ToString("o") },
                     { "reason", "SelfTestShutdown / normal terminate" },
-                    { "uptime_s", (DateTime.UtcNow - ProcessStartUtc).TotalSeconds },
+                    { "uptime_s", (MonoClock.UtcNow - ProcessStartUtc).TotalSeconds },
                     { "log", new List<object>(tail) },
                 };
                 if (_cfg != null && _cfg.HasTelemetry)
@@ -148,7 +148,7 @@ namespace TizenAmbilight
         {
             if (_stopping) return;
             if (!CanSend(cfg) && cfg.OutputEnabled) return;
-            double age = _lastGoodFrameUtc == DateTime.MinValue ? -1 : (DateTime.UtcNow - _lastGoodFrameUtc).TotalMilliseconds;
+            double age = _lastGoodFrameUtc == DateTime.MinValue ? -1 : (MonoClock.UtcNow - _lastGoodFrameUtc).TotalMilliseconds;
             // Interpolation self-holds the last frame for 1100 ms: do not Stop() it (that would clear the
             // blend and make a short capture stutter step visibly) nor flap the state.
             if (cfg.IdleBehavior != "black" && cfg.OutputEnabled && (cfg.Interpolation || cfg.Pipeline == "hyperhdr") && age >= 0 && age < 1000) return;
@@ -162,9 +162,9 @@ namespace TizenAmbilight
                     break;
                 case IdleAction.HoldLast:
                     if (_lastPayload == null) break;
-                    if ((DateTime.UtcNow - _lastHoldUtc).TotalMilliseconds < HoldResendMs) break;
+                    if ((MonoClock.UtcNow - _lastHoldUtc).TotalMilliseconds < HoldResendMs) break;
                     InterpolatedOutput.Stop();
-                    _lastHoldUtc = DateTime.UtcNow;
+                    _lastHoldUtc = MonoClock.UtcNow;
                     byte[] held = (byte[])_lastPayload.Clone();
                     if (held.Length > 1) held[1] = ReleasePolicy.HoldTimeoutSeconds(cfg.ReleaseAfterMs - age);
                     WledOutput.Send(cfg.WledIp, cfg.WledPort, held);
@@ -182,7 +182,7 @@ namespace TizenAmbilight
         /// short-circuited on DateTime.MinValue forever and the strip was NEVER blanked after a stall.</summary>
         static void NoteGoodFrame()
         {
-            _lastGoodFrameUtc = DateTime.UtcNow;
+            _lastGoodFrameUtc = MonoClock.UtcNow;
             _blankedForStall = false;
             _lastBlackoutUtc = DateTime.MinValue;   // frames are back: no need to hold
         }
@@ -200,7 +200,7 @@ namespace TizenAmbilight
             {
                 st.ContentSig = sig;
                 st.ContentUnchanged = 0;
-                st.LastContentChangeUtc = DateTime.UtcNow;
+                st.LastContentChangeUtc = MonoClock.UtcNow;
             }
         }
 
@@ -235,10 +235,10 @@ namespace TizenAmbilight
         {
             if (!CanSend(cfg)) return;
             if (_lastBlackoutUtc != DateTime.MinValue &&
-                (DateTime.UtcNow - _lastBlackoutUtc).TotalMilliseconds < BlackoutHoldMs) return;
+                (MonoClock.UtcNow - _lastBlackoutUtc).TotalMilliseconds < BlackoutHoldMs) return;
 
             bool firstBlank = !_blankedForStall;
-            _lastBlackoutUtc = DateTime.UtcNow;
+            _lastBlackoutUtc = MonoClock.UtcNow;
             _blankedForStall = true;
             string err = WledOutput.SendBlackout(cfg.WledIp, cfg.WledPort, cfg.LedCount);
             if (firstBlank)

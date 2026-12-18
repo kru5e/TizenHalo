@@ -32,7 +32,7 @@ namespace TizenAmbilight
             if (o is sbyte || o is byte || o is short || o is ushort ||
                 o is int || o is uint || o is long || o is ulong)
             {
-                sb.Append(Convert.ToInt64(o).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                sb.Append(((IFormattable)o).ToString(null, System.Globalization.CultureInfo.InvariantCulture));
                 return;
             }
             if (o is float || o is double || o is decimal)

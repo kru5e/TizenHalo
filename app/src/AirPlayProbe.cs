@@ -50,17 +50,22 @@ namespace TizenAmbilight
         static long _lastFlags = -1;
         static int _started;
 
-        public static bool Active { get { return Wanted && (_active || HintActive(DateTime.UtcNow)); } }
+        public static bool Active { get { return Wanted && (_active || HintActive(MonoClock.UtcNow)); } }
 
         /// <summary>External hint (Home Assistant): an AirPlay stream the TV's /info does not flag, e.g.
         /// Music Assistant's AirPlay 2 sender (statusFlags stay at idle). Expires after HintTtlMs unless
-        /// refreshed, so a lost "false" can never keep the fallback on.</summary>
+        /// refreshed, so a lost "false" can never keep the fallback on. Callers pass MonoClock.UtcNow:
+        /// the wall clock may leap when NTP sets it after a cold boot.</summary>
         public const long HintTtlMs = 180000;
         static long _hintUntilTicks;
         public static void Hint(bool on, DateTime nowUtc)
         { System.Threading.Interlocked.Exchange(ref _hintUntilTicks, on ? nowUtc.Ticks + HintTtlMs * TimeSpan.TicksPerMillisecond : 0); }
         public static bool HintActive(DateTime nowUtc)
-        { return nowUtc.Ticks < System.Threading.Interlocked.Read(ref _hintUntilTicks); }
+        {
+            long until = System.Threading.Interlocked.Read(ref _hintUntilTicks);
+            // A hint never has more than its TTL left; more than that means the clock went backwards.
+            return nowUtc.Ticks < until && until - nowUtc.Ticks <= HintTtlMs * TimeSpan.TicksPerMillisecond;
+        }
         public static long LastFlags { get { return Interlocked.Read(ref _lastFlags); } }
 
         public static bool IsSessionActive(long flags) { return flags >= 0 && (flags & SessionActiveBit) != 0; }

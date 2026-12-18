@@ -28,14 +28,15 @@ namespace TizenAmbilight
         { get { double l = _logLux; return double.IsNaN(l) || !Available ? -1 : Math.Pow(10, l) - 1; } }
 
         public static bool Available
-        { get { return (DateTime.UtcNow.Ticks - Interlocked.Read(ref _updatedTicks)) < TimeSpan.TicksPerSecond * 10; } }
+        { get { return (MonoClock.UtcNow.Ticks - Interlocked.Read(ref _updatedTicks)) < TimeSpan.TicksPerSecond * 10; } }
 
         /// <summary>Brightness factor for the strip from room light: <paramref name="min"/> at or below
         /// <paramref name="luxDark"/>, 1 at or above <paramref name="luxBright"/>, log-linear between
         /// (perception and the TV's own adaptation are roughly logarithmic in lux). Unknown lux (&lt;0) → 1.</summary>
         public static double AmbientFactor(double lux, double luxDark, double luxBright, double min)
         {
-            if (lux < 0 || min >= 1.0) return 1.0;
+            if (double.IsNaN(lux) || double.IsNaN(min) || double.IsNaN(luxDark) || double.IsNaN(luxBright) || lux < 0 || min >= 1.0) return 1.0;
+            if (luxDark < 0) luxDark = 0;
             if (luxBright <= luxDark) luxBright = luxDark + 1;
             double a = Math.Log10(luxDark + 1), b = Math.Log10(luxBright + 1), x = Math.Log10(lux + 1);
             double t = (x - a) / (b - a);
@@ -67,7 +68,7 @@ namespace TizenAmbilight
                         double prev = _logLux;
                         // ~8 s time constant at 1 Hz: lamps switching are followed, flicker is not
                         _logLux = double.IsNaN(prev) || !Available ? l : prev + (l - prev) * 0.12;
-                        Interlocked.Exchange(ref _updatedTicks, DateTime.UtcNow.Ticks);
+                        Interlocked.Exchange(ref _updatedTicks, MonoClock.UtcNow.Ticks);
                         Error = "";
                     }
                     else Error = "avoc_get_color_sensor_info rc=" + rc + " lux=" + info.Lux;

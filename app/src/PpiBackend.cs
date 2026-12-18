@@ -39,8 +39,8 @@ namespace TizenAmbilight
         {
             if (PpiCapture.Ready && PpiCapture.ZoneTotal == cfg.ZoneCount) return true;
             if (_ppiInitTryUtc != DateTime.MinValue && PpiCapture.InitError != null &&
-                (DateTime.UtcNow - _ppiInitTryUtc).TotalSeconds < 30) return false;
-            _ppiInitTryUtc = DateTime.UtcNow;
+                (MonoClock.UtcNow - _ppiInitTryUtc).TotalSeconds < 30) return false;
+            _ppiInitTryUtc = MonoClock.UtcNow;
             string err = PpiCapture.Init(cfg.ZoneCount, cfg.BandFrac);
             if (err != null) { L("ppi sampler NOT ready: " + err); return false; }
             L("ppi sampler ready: cond rc=" + PpiCapture.CondRc + " slots=" + PpiCapture.Slots +
@@ -61,7 +61,7 @@ namespace TizenAmbilight
             {
                 st.ContentSig = sig;
                 st.ContentUnchanged = 0;
-                st.LastContentChangeUtc = DateTime.UtcNow;
+                st.LastContentChangeUtc = MonoClock.UtcNow;
             }
         }
 

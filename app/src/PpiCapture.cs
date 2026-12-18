@@ -101,7 +101,7 @@ namespace TizenAmbilight
         public static volatile int LastPosRc, LastPixRc;
         public static volatile string LastError = "";
         static long _winSamples0, _winCycles0;   // render thread only (Describe)
-        static DateTime _winT0 = DateTime.UtcNow;
+        static DateTime _winT0 = MonoClock.UtcNow;
         public static double Sleep1Ms = -1;      // measured cost of Thread.Sleep(1) on this runtime (set in Init)
         static volatile int _lagMin = int.MaxValue, _lagMax = int.MinValue;
 
@@ -462,7 +462,7 @@ namespace TizenAmbilight
         static bool ProbeDue()
         {
             if (!BarsEnabled || !Ready) return false;
-            return (DateTime.UtcNow - _lastProbeUtc).TotalSeconds >= ProbeIntervalS;
+            return (MonoClock.UtcNow - _lastProbeUtc).TotalSeconds >= ProbeIntervalS;
         }
 
         static bool Near(double a, double b) { return Math.Abs(a - b) <= 0.035; }
@@ -480,7 +480,7 @@ namespace TizenAmbilight
         static void ProbeBars()
         {
             var sw = Stopwatch.StartNew();
-            _lastProbeUtc = DateTime.UtcNow;
+            _lastProbeUtc = MonoClock.UtcNow;
             double[] along = { 0.3, 0.5, 0.7 };        // lines crossing the top/bottom probes
             double[] across = { 0.35, 0.5, 0.65 };     // lines crossing the left/right probes
             int per = ProbeN * 3;
@@ -547,7 +547,7 @@ namespace TizenAmbilight
                 SetProbe(ms, note, true, false);
                 _cL = nL; _cT = nT; _cR = nR; _cB = nB; _candCount = 1;
                 // confirm quickly instead of waiting a whole interval
-                _lastProbeUtc = DateTime.UtcNow.AddSeconds(-(ProbeIntervalS - 1));
+                _lastProbeUtc = MonoClock.UtcNow.AddSeconds(-(ProbeIntervalS - 1));
             }
         }
 
@@ -770,7 +770,7 @@ namespace TizenAmbilight
         /// <summary>Telemetry block. Called from the render thread only (it advances the rate window).</summary>
         public static Dictionary<string, object> Describe()
         {
-            DateTime now = DateTime.UtcNow;
+            DateTime now = MonoClock.UtcNow;
             double win = (now - _winT0).TotalSeconds;
             long samples, cycles;
             lock (_lock) { samples = Samples; }
