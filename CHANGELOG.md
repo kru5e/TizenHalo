@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.7-kru5e (fork)
+
+- AirPlay hint from Home Assistant: `POST /api/ha {"airplay_hint": true}` marks an AirPlay stream the
+  TV's `/info` does not flag (Music Assistant's AirPlay 2 sender leaves `statusFlags` at idle). It counts
+  as an active AirPlay session for the fallback and the AirPlay white limit, expires after 3 minutes
+  unless refreshed, and `false` clears it. Not persisted. Status: `airplay_hint`.
+
 ## 1.3.6-kru5e (fork)
 
 - Crash-storm guard ignores reinstalls: when the installed build changes (assembly write time), the start

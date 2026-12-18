@@ -56,6 +56,19 @@ static class AirPlayFallbackTests
         Check(threw, "HA rejects unknown value");
         var st = HaApi.Status(new Dictionary<string, object> { { "airplay_active", true } }, d);
         Check((string)st["ppi_on_not_ready"] == "airplay" && (bool)st["airplay_active"], "HA status fields");
+        // HA hint for streams the TV does not flag (Music Assistant AirPlay 2)
+        var t0 = new DateTime(2026, 12, 18, 2, 0, 0, DateTimeKind.Utc);
+        AirPlayProbe.Hint(true, t0);
+        Check(AirPlayProbe.HintActive(t0.AddMinutes(2)), "hint holds within TTL");
+        Check(!AirPlayProbe.HintActive(t0.AddMinutes(4)), "hint expires without refresh");
+        AirPlayProbe.Hint(false, t0);
+        Check(!AirPlayProbe.HintActive(t0), "hint false clears");
+        var hb = new Dictionary<string, object> { { "airplay_hint", true } };
+        Check(HaApi.TakeAirPlayHint(hb) == true && hb.Count == 0, "hint taken out of the body");
+        Check(HaApi.TakeAirPlayHint(new Dictionary<string, object> { { "mode", "film" } }) == null, "no hint -> null");
+        bool hthrew = false;
+        try { HaApi.TakeAirPlayHint(new Dictionary<string, object> { { "airplay_hint", "yes" } }); } catch (ArgumentException) { hthrew = true; }
+        Check(hthrew, "hint must be boolean");
         Console.WriteLine("PASS: AirPlay not-ready fallback (bplist reader, decision, settings, HA)");
     }
 }

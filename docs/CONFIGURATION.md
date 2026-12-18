@@ -247,3 +247,9 @@ hardware sampler. It returns to the video plane on the first real frame or when 
 `off` disables this; `on` also applies it outside AirPlay (menus, home screen). Home Assistant can set
 it with `{"ppi_on_not_ready": "off" | "airplay" | "on"}` (or `true`/`false`) on `POST /api/ha`.
 
+Some senders do not set the session bit: Music Assistant streaming AirPlay 2 to the TV leaves
+`statusFlags` at idle while the TV shows the cover. Home Assistant knows when that happens and can say so
+with `{"airplay_hint": true}` on `POST /api/ha`, sent when the stream starts and refreshed at least every
+3 minutes (a minute-ly time pattern is fine); `{"airplay_hint": false}` ends it at once. The hint is not
+saved, expires on its own after 3 minutes, and is shown as `airplay_hint` in both status endpoints.
+

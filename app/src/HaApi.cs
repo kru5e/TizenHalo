@@ -26,6 +26,7 @@ namespace TizenAmbilight
                 {"brightness", (int)Math.Round(gain * 100)},
                 {"ppi_on_not_ready", Convert.ToString(Get(settings, "ppiOnNotReady", "airplay"), CultureInfo.InvariantCulture)},
                 {"airplay_active", Convert.ToBoolean(Get(live, "airplay_active", false), CultureInfo.InvariantCulture)},
+                {"airplay_hint", Convert.ToBoolean(Get(live, "airplay_hint", false), CultureInfo.InvariantCulture)},
                 {"white_limit", Pct(settings, "whiteLimit", 0.7)},
                 {"white_limit_airplay", Pct(settings, "whiteLimitAirplay", 0.45)},
                 {"saturation", Pct(settings, "calSat", 1.0)},
@@ -45,6 +46,17 @@ namespace TizenAmbilight
             double p = Convert.ToDouble(v, CultureInfo.InvariantCulture);
             if (double.IsNaN(p) || p < lo || p > hi) throw new ArgumentException(field + ": " + lo + " to " + hi);
             return p / 100.0;
+        }
+
+        /// <summary>Removes the live (not persisted) airplay_hint field from an /api/ha body.
+        /// Returns its value, or null when absent.</summary>
+        public static bool? TakeAirPlayHint(Dictionary<string, object> body)
+        {
+            object v;
+            if (body == null || !body.TryGetValue("airplay_hint", out v)) return null;
+            if (!(v is bool)) throw new ArgumentException("airplay_hint: true or false");
+            body.Remove("airplay_hint");
+            return (bool)v;
         }
 
         public static Dictionary<string, object> ToPatch(Dictionary<string, object> body)

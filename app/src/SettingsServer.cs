@@ -156,7 +156,10 @@ namespace TizenAmbilight
                             Reply(stream,200,Json.ToJson(new Dictionary<string,object>{{"ok",true},{"lights",lights}}));return;
                         }
                         if(path=="/api/ha") {
-                            LocalSettings.Save(HaApi.ToPatch(ConfigFile.ParseDocument(json) as Dictionary<string,object>));
+                            var haBody=ConfigFile.ParseDocument(json) as Dictionary<string,object>;
+                            bool? hint=HaApi.TakeAirPlayHint(haBody);
+                            if(hint.HasValue) AirPlayProbe.Hint(hint.Value,DateTime.UtcNow);
+                            if(!hint.HasValue||haBody.Count>0) LocalSettings.Save(HaApi.ToPatch(haBody));
                             Reply(stream,200,Json.ToJson(HaApi.Status(LocalSettings.LiveStatus,LocalSettings.Snapshot())));return;
                         }
                         if(path=="/api/layout") {
