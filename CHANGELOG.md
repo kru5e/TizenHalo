@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.4-kru5e (fork)
+
+- Room-light dimming (HyperHDR pipeline): reads the TV's own ambient colour sensor (lux and colour
+  temperature, `avoc_get_color_sensor_info`, the sensor the TV's adaptive brightness uses), smooths it over
+  a few seconds and scales the strip from `ambientMin` (default 0.5) at or below `luxDark` (5 lx) to full
+  at or above `luxBright` (150 lx), log-linear between. Read-only; without a sensor nothing changes.
+  `/api/status` shows `room_lux`, `room_lux_smoothed`, `room_cct`, `tv_backlight`, `ambient_factor`;
+  `POST /api/ha` accepts `ambient_min` (percent) and reports `room_lux` and `ambient_factor`.
+
 ## 1.3.3-kru5e (fork)
 
 - White limiter (HyperHDR pipeline): only the white part of each colour, min(R,G,B), is scaled, so white

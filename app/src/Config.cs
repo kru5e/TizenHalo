@@ -56,6 +56,7 @@ namespace TizenAmbilight
             public double WhiteR, WhiteG, WhiteB;   // per-channel white balance
             public double CalRed, CalGreen, CalBlue, CalSat;   // output colour calibration (all backends)
             public double WhiteLimit, WhiteLimitAirplay;       // hyperhdr: scale for the white part min(r,g,b); 1 = off
+            public double AmbientMin, LuxDark, LuxBright;      // hyperhdr: dim with room light from the TV sensor; ambientMin 1 = off
             public int CalRedTo, CalGreenTo, CalBlueTo;   // output target colours (hue correction, 0xRRGGBB)
             public double BandFrac;
             // ---- endpoints. Empty = that feature is off; nothing is sent anywhere by default. ----
@@ -364,6 +365,11 @@ namespace TizenAmbilight
             // saturated colours keep their brightness. AirPlay covers sit on a bright UI, hence a lower cap.
             c.WhiteLimit        = Math.Max(0.2, Math.Min(1.0, PrefDouble("whiteLimit", 0.7)));
             c.WhiteLimitAirplay = Math.Max(0.2, Math.Min(1.0, PrefDouble("whiteLimitAirplay", 0.45)));
+            // Room light: the TV's ambient colour sensor (what its adaptive brightness follows). At or below
+            // luxDark the strip runs at ambientMin of its brightness, at or above luxBright at full.
+            c.AmbientMin = Math.Max(0.1, Math.Min(1.0, PrefDouble("ambientMin", 0.5)));
+            c.LuxDark    = Math.Max(0.0, Math.Min(1000.0, PrefDouble("luxDark", 5)));
+            c.LuxBright  = Math.Max(c.LuxDark + 1, Math.Min(5000.0, PrefDouble("luxBright", 150)));
             // target colours: what a pure red/green/blue should become (hue correction). Identity = primaries.
             c.CalRedTo   = HexColour(PrefString("calRedTo",   "#ff0000"), 0xFF0000);
             c.CalGreenTo = HexColour(PrefString("calGreenTo", "#00ff00"), 0x00FF00);

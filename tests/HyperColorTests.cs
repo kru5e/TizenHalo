@@ -70,6 +70,15 @@ static class HyperColorTests
         Check(threw, "HA white_limit below 20 rejected");
         var hs = HaApi.Status(new Dictionary<string, object>(), d);
         Check((int)hs["white_limit"] == 70 && (int)hs["white_limit_airplay"] == 45 && (int)hs["saturation"] == 100, "HA status reports percents");
+        // room light factor
+        Check(TvLight.AmbientFactor(-1, 5, 150, 0.5) == 1.0, "unknown lux -> full");
+        Check(Near(TvLight.AmbientFactor(0, 5, 150, 0.5), 0.5, 1e-9) && Near(TvLight.AmbientFactor(5, 5, 150, 0.5), 0.5, 1e-9), "dark -> min");
+        Check(Near(TvLight.AmbientFactor(150, 5, 150, 0.5), 1.0, 1e-9) && Near(TvLight.AmbientFactor(3000, 5, 150, 0.5), 1.0, 1e-9), "bright -> full");
+        double m1 = TvLight.AmbientFactor(20, 5, 150, 0.5), m2 = TvLight.AmbientFactor(60, 5, 150, 0.5);
+        Check(m1 > 0.5 && m1 < m2 && m2 < 1.0, "monotonic between");
+        Check(TvLight.AmbientFactor(0, 5, 150, 1.0) == 1.0, "ambientMin 1 = off");
+        var hp2 = HaApi.ToPatch(new Dictionary<string, object> { { "ambient_min", 40L } });
+        Check(Near((double)hp2["ambientMin"], 0.4, 1e-9), "HA ambient_min percent");
         Console.WriteLine("PASS: hyper colour");
     }
 }

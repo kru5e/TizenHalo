@@ -28,7 +28,10 @@ namespace TizenAmbilight
                 {"airplay_active", Convert.ToBoolean(Get(live, "airplay_active", false), CultureInfo.InvariantCulture)},
                 {"white_limit", Pct(settings, "whiteLimit", 0.7)},
                 {"white_limit_airplay", Pct(settings, "whiteLimitAirplay", 0.45)},
-                {"saturation", Pct(settings, "calSat", 1.0)}
+                {"saturation", Pct(settings, "calSat", 1.0)},
+                {"ambient_min", Pct(settings, "ambientMin", 0.5)},
+                {"ambient_factor", Math.Round(Convert.ToDouble(Get(live, "ambient_factor", 1.0), CultureInfo.InvariantCulture) * 100)},
+                {"room_lux", Convert.ToDouble(Get(live, "room_lux_smoothed", -1.0), CultureInfo.InvariantCulture)}
             };
         }
 
@@ -75,6 +78,7 @@ namespace TizenAmbilight
                 }
                 else if (kv.Key == "white_limit") patch["whiteLimit"] = Percent(kv.Value, "white_limit", 20, 100);
                 else if (kv.Key == "white_limit_airplay") patch["whiteLimitAirplay"] = Percent(kv.Value, "white_limit_airplay", 20, 100);
+                else if (kv.Key == "ambient_min") patch["ambientMin"] = Percent(kv.Value, "ambient_min", 10, 100);
                 else if (kv.Key == "saturation") patch["calSat"] = Percent(kv.Value, "saturation", 0, 300);
                 else if (kv.Key == "pipeline")
                 {

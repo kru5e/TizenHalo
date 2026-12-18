@@ -119,6 +119,7 @@ namespace TizenAmbilight
         public static volatile string ActiveSource = "video_plane";
         public static volatile string ActiveModeName = "";
         public static volatile float ActiveWhiteLimit = 1f;   // white limiter in effect (telemetry)
+        public static volatile float ActiveAmbient = 1f;      // room-light brightness factor in effect (telemetry)
         public static int LinearStride = 0;
 
         // ---- failure handling ----
@@ -221,6 +222,7 @@ namespace TizenAmbilight
             cfg = CrashStormGuard(cfg);
             if (_stopping) return;
             AirPlayProbe.Start();
+            TvLight.Start();
             FramePacer.Measure();
             StartupTrace.Send("service-timer-ready");
             L("Pacing: Thread.Sleep(1)="+FramePacer.ManagedSleep1Ms.ToString("0.00")+
@@ -1080,11 +1082,13 @@ namespace TizenAmbilight
                         staleDim += (dimT - staleDim) * ((dimT > staleDim) ? 0.35 : 0.06);
                         double whiteLimit = (_ppiAuto && _ppiFromNotReady && AirPlayProbe.Active) ? cfg.WhiteLimitAirplay : cfg.WhiteLimit;
                         ActiveWhiteLimit = (float)whiteLimit;
+                        double ambient = TvLight.AmbientFactor(TvLight.SmoothedLux, cfg.LuxDark, cfg.LuxBright, cfg.AmbientMin);
+                        ActiveAmbient = (float)ambient;
                         for (int zi = 0; zi < nz; zi++)
                         {
                             float r = lin.R[zi], g = lin.G[zi], b = lin.B[zi];
                             HyperColor.Process(ref r, ref g, ref b, cfg.CalRed, cfg.CalGreen, cfg.CalBlue, cfg.CalSat,
-                                               cfg.CalRedTo, cfg.CalGreenTo, cfg.CalBlueTo, cfg.Gain * staleDim, cfg.HyperGamma, cfg.Backlight,
+                                               cfg.CalRedTo, cfg.CalGreenTo, cfg.CalBlueTo, cfg.Gain * staleDim * ambient, cfg.HyperGamma, cfg.Backlight,
                                                whiteLimit);
                             _hr[zi] = r; _hg[zi] = g; _hb[zi] = b;
                         }

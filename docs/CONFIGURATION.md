@@ -217,6 +217,17 @@ Saturation in this pipeline is `calSat` (the `saturation` key only affects the c
 Home Assistant: `{"white_limit": 70, "white_limit_airplay": 45, "saturation": 130}` on `POST /api/ha`
 (percent; 20-100, 20-100, 0-300).
 
+## Room light (`ambientMin`, `luxDark`, `luxBright`)
+
+HyperHDR pipeline only. The service reads the TV's ambient colour sensor once a second through
+`libavoc` (`avoc_get_color_sensor_info`: red/green/blue/white/IR ADC, lux, CCT; signature taken from the
+firmware's `Tizen.TV.System.dll`) and smooths the lux value in log space (about 8 s). The strip's
+brightness is multiplied by `ambientMin` (0.1-1, default 0.5, 1 = off) at or below `luxDark` (default
+5 lx), by 1 at or above `luxBright` (default 150 lx), and by a smoothstep in log10(lux) between. Nothing on
+the TV is changed. If the sensor is missing the factor stays 1. Status: `room_lux`, `room_lux_smoothed`,
+`room_cct`, `tv_backlight` (picture backlight setting), `ambient_factor`, `tv_light_error`.
+Home Assistant: `{"ambient_min": 50}` on `POST /api/ha`.
+
 ## AirPlay fallback (`ppiOnNotReady`)
 
 During AirPlay the video plane can stay "not ready" (rc=-1) for the whole session, so the strip would
