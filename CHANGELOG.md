@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.3-kru5e (fork)
+
+- White limiter (HyperHDR pipeline): only the white part of each colour, min(R,G,B), is scaled, so white
+  and grey screens get dimmer while saturated colours keep full brightness and pastels turn richer.
+  `whiteLimit` (default 0.7) applies normally, `whiteLimitAirplay` (default 0.45) while an AirPlay cover
+  is carried by the hardware sampler. `POST /api/ha` accepts `white_limit`, `white_limit_airplay` and
+  `saturation` (calSat) in percent; `/api/status` shows the `white_limit` in effect.
+
 ## 1.3.2-kru5e (fork)
 
 - AirPlay fallback: when the video plane keeps answering "not ready" (rc=-1) for 3 s while an AirPlay

@@ -206,6 +206,17 @@ Availability of symbols is not proof of working measurements. See [native contra
 
 A few more developer-only keys are read in `app/src/Config.cs`.
 
+## White limit (`whiteLimit`, `whiteLimitAirplay`)
+
+HyperHDR pipeline only. A white or grey screen drives every LED channel to full, and on an RGBW strip
+with WLED auto-white also the white LED. The limiter scales only the white part of each colour,
+min(R,G,B), after gamma and saturation: white ends at the limit, a fully saturated colour is unchanged,
+and a pastel gets darker and more saturated. `whiteLimit` (0.2-1, default 0.7, 1 = off) applies normally;
+`whiteLimitAirplay` (default 0.45) replaces it while an AirPlay cover is carried by the ppi sampler.
+Saturation in this pipeline is `calSat` (the `saturation` key only affects the classic pipeline).
+Home Assistant: `{"white_limit": 70, "white_limit_airplay": 45, "saturation": 130}` on `POST /api/ha`
+(percent; 20-100, 20-100, 0-300).
+
 ## AirPlay fallback (`ppiOnNotReady`)
 
 During AirPlay the video plane can stay "not ready" (rc=-1) for the whole session, so the strip would

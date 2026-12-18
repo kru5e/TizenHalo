@@ -118,6 +118,7 @@ namespace TizenAmbilight
         static int _layoutW, _layoutH;           // dimensions the current `layout` was built with
         public static volatile string ActiveSource = "video_plane";
         public static volatile string ActiveModeName = "";
+        public static volatile float ActiveWhiteLimit = 1f;   // white limiter in effect (telemetry)
         public static int LinearStride = 0;
 
         // ---- failure handling ----
@@ -1077,11 +1078,14 @@ namespace TizenAmbilight
                         if (cfg.StaleMs > 0 && st.LastContentChangeUtc != DateTime.MinValue &&
                             (DateTime.UtcNow - st.LastContentChangeUtc).TotalMilliseconds > cfg.StaleMs) dimT = cfg.StaleLevel;
                         staleDim += (dimT - staleDim) * ((dimT > staleDim) ? 0.35 : 0.06);
+                        double whiteLimit = (_ppiAuto && _ppiFromNotReady && AirPlayProbe.Active) ? cfg.WhiteLimitAirplay : cfg.WhiteLimit;
+                        ActiveWhiteLimit = (float)whiteLimit;
                         for (int zi = 0; zi < nz; zi++)
                         {
                             float r = lin.R[zi], g = lin.G[zi], b = lin.B[zi];
                             HyperColor.Process(ref r, ref g, ref b, cfg.CalRed, cfg.CalGreen, cfg.CalBlue, cfg.CalSat,
-                                               cfg.CalRedTo, cfg.CalGreenTo, cfg.CalBlueTo, cfg.Gain * staleDim, cfg.HyperGamma, cfg.Backlight);
+                                               cfg.CalRedTo, cfg.CalGreenTo, cfg.CalBlueTo, cfg.Gain * staleDim, cfg.HyperGamma, cfg.Backlight,
+                                               whiteLimit);
                             _hr[zi] = r; _hg[zi] = g; _hb[zi] = b;
                         }
                         object key = Tuple.Create(layout, prof.Sigma);

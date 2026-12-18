@@ -25,8 +25,22 @@ namespace TizenAmbilight
                 {"output_enabled", Convert.ToBoolean(Get(settings, "outputEnabled", true), CultureInfo.InvariantCulture)},
                 {"brightness", (int)Math.Round(gain * 100)},
                 {"ppi_on_not_ready", Convert.ToString(Get(settings, "ppiOnNotReady", "airplay"), CultureInfo.InvariantCulture)},
-                {"airplay_active", Convert.ToBoolean(Get(live, "airplay_active", false), CultureInfo.InvariantCulture)}
+                {"airplay_active", Convert.ToBoolean(Get(live, "airplay_active", false), CultureInfo.InvariantCulture)},
+                {"white_limit", Pct(settings, "whiteLimit", 0.7)},
+                {"white_limit_airplay", Pct(settings, "whiteLimitAirplay", 0.45)},
+                {"saturation", Pct(settings, "calSat", 1.0)}
             };
+        }
+
+        static int Pct(Dictionary<string, object> settings, string key, double dflt)
+        { return (int)Math.Round(Convert.ToDouble(Get(settings, key, dflt), CultureInfo.InvariantCulture) * 100); }
+
+        static double Percent(object v, string field, double lo, double hi)
+        {
+            if (!(v is double || v is long || v is int)) throw new ArgumentException(field + ": number required");
+            double p = Convert.ToDouble(v, CultureInfo.InvariantCulture);
+            if (double.IsNaN(p) || p < lo || p > hi) throw new ArgumentException(field + ": " + lo + " to " + hi);
+            return p / 100.0;
         }
 
         public static Dictionary<string, object> ToPatch(Dictionary<string, object> body)
@@ -59,6 +73,9 @@ namespace TizenAmbilight
                     if (v == null) throw new ArgumentException("ppi_on_not_ready: off, airplay, on (or true/false)");
                     patch["ppiOnNotReady"] = v;
                 }
+                else if (kv.Key == "white_limit") patch["whiteLimit"] = Percent(kv.Value, "white_limit", 20, 100);
+                else if (kv.Key == "white_limit_airplay") patch["whiteLimitAirplay"] = Percent(kv.Value, "white_limit_airplay", 20, 100);
+                else if (kv.Key == "saturation") patch["calSat"] = Percent(kv.Value, "saturation", 0, 300);
                 else if (kv.Key == "pipeline")
                 {
                     string v = kv.Value as string;

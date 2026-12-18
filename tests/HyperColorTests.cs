@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using TizenAmbilight;
 
 static class HyperColorTests
@@ -36,6 +37,39 @@ static class HyperColorTests
         HyperColor.Process(ref r, ref g, ref b, 1, 1, 1, 1, 0xFF0000, 0x00FF00, 0x0000FF, 1.0, 1.5, 0.0);
         Check(Near(r, HyperColor.Gamma(HyperColor.LinearToSrgb(0.3f), 1.5), 1e-3), "gamma applied inside Process");
         Check(Near(HyperColor.Gamma(0.001f, 0.5), Math.Sqrt(0.001), 1e-4), "gamma < 1 exact near black");
+        // white limiter: only min(r,g,b) is scaled
+        r = 1f; g = 1f; b = 1f;
+        HyperColor.LimitWhite(ref r, ref g, ref b, 0.5);
+        Check(Near(r, 0.5, 1e-6) && Near(g, 0.5, 1e-6) && Near(b, 0.5, 1e-6), "white limiter: white -> limit");
+        r = 1f; g = 0f; b = 0.3f;
+        HyperColor.LimitWhite(ref r, ref g, ref b, 0.5);
+        Check(r == 1f && g == 0f && Near(b, 0.3, 1e-6), "white limiter: saturated colour untouched");
+        r = 1f; g = 0.6f; b = 0.6f;
+        HyperColor.LimitWhite(ref r, ref g, ref b, 0.5);
+        Check(Near(r, 0.7, 1e-6) && Near(g, 0.3, 1e-6) && Near(b, 0.3, 1e-6), "white limiter: pastel gets darker and more saturated");
+        Check((r - g) / r > (1f - 0.6f) / 1f, "white limiter raises saturation of pastels");
+        r = 0.8f; g = 0.8f; b = 0.8f;
+        HyperColor.LimitWhite(ref r, ref g, ref b, 1.0);
+        Check(r == 0.8f, "white limiter 1 = off");
+        r = 1f; g = 1f; b = 1f;
+        HyperColor.Process(ref r, ref g, ref b, 1, 1, 1, 1, 0xFF0000, 0x00FF00, 0x0000FF, 1.0, 1.0, 0.0039, 0.6);
+        Check(Near(r, 0.6, 1e-5) && Near(b, 0.6, 1e-5), "Process applies white limit");
+        r = 0f; g = 0f; b = 0f;
+        HyperColor.Process(ref r, ref g, ref b, 1, 1, 1, 1, 0xFF0000, 0x00FF00, 0x0000FF, 1.0, 1.0, 0.0039, 0.6);
+        Check(Near(r, 0.0039, 1e-6), "backlight floor survives the white limiter");
+        // white limit settings + HA contract
+        var d = LocalSettings.Defaults();
+        Check(Convert.ToDouble(d["whiteLimit"]) == 0.7 && Convert.ToDouble(d["whiteLimitAirplay"]) == 0.45, "white limit defaults");
+        bool threw = false;
+        try { LocalSettings.MergeAndValidate(d, new Dictionary<string, object> { { "whiteLimit", 0.1 } }); } catch (ArgumentException) { threw = true; }
+        Check(threw, "white limit below 0.2 rejected");
+        var hp = HaApi.ToPatch(new Dictionary<string, object> { { "white_limit", 60L }, { "white_limit_airplay", 40L }, { "saturation", 130L } });
+        Check(Near((double)hp["whiteLimit"], 0.6, 1e-9) && Near((double)hp["whiteLimitAirplay"], 0.4, 1e-9) && Near((double)hp["calSat"], 1.3, 1e-9), "HA percent -> settings");
+        threw = false;
+        try { HaApi.ToPatch(new Dictionary<string, object> { { "white_limit", 10L } }); } catch (ArgumentException) { threw = true; }
+        Check(threw, "HA white_limit below 20 rejected");
+        var hs = HaApi.Status(new Dictionary<string, object>(), d);
+        Check((int)hs["white_limit"] == 70 && (int)hs["white_limit_airplay"] == 45 && (int)hs["saturation"] == 100, "HA status reports percents");
         Console.WriteLine("PASS: hyper colour");
     }
 }

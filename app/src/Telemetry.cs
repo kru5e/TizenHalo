@@ -90,7 +90,7 @@ namespace TizenAmbilight
                 {"linear_stride",LinearStride},{"spring_fps",SpringOutput.ActualFps},
                 {"supervision",SupervisionReport()},
                 {"ppi_on_not_ready",cfg.PpiOnNotReady},{"airplay_active",AirPlayProbe.Active},
-                {"airplay_flags",AirPlayProbe.LastFlags},{"ppi_reason",_ppiAuto?(_ppiFromNotReady?"not-ready":"drm"):""}
+                {"airplay_flags",AirPlayProbe.LastFlags},{"white_limit",Math.Round(ActiveWhiteLimit,2)},{"ppi_reason",_ppiAuto?(_ppiFromNotReady?"not-ready":"drm"):""}
             };
             if (st.Window.Elapsed.TotalSeconds < cfg.StatsIntervalSec) return;
 

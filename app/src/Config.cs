@@ -55,6 +55,7 @@ namespace TizenAmbilight
             public int TargetFps;               // cap on the capture rate; 0 = uncapped
             public double WhiteR, WhiteG, WhiteB;   // per-channel white balance
             public double CalRed, CalGreen, CalBlue, CalSat;   // output colour calibration (all backends)
+            public double WhiteLimit, WhiteLimitAirplay;       // hyperhdr: scale for the white part min(r,g,b); 1 = off
             public int CalRedTo, CalGreenTo, CalBlueTo;   // output target colours (hue correction, 0xRRGGBB)
             public double BandFrac;
             // ---- endpoints. Empty = that feature is off; nothing is sent anywhere by default. ----
@@ -358,6 +359,11 @@ namespace TizenAmbilight
             c.CalGreen = Math.Max(0.0, Math.Min(2.0, PrefDouble("calGreen", 1.0)));
             c.CalBlue  = Math.Max(0.0, Math.Min(2.0, PrefDouble("calBlue",  1.0)));
             c.CalSat   = Math.Max(0.0, Math.Min(3.0, PrefDouble("calSat",   1.0)));
+            // White limiter (hyperhdr pipeline): a white or grey screen drives every channel - and on an
+            // RGBW strip with WLED auto-white also the white LED - to full. Only the white part is cut, so
+            // saturated colours keep their brightness. AirPlay covers sit on a bright UI, hence a lower cap.
+            c.WhiteLimit        = Math.Max(0.2, Math.Min(1.0, PrefDouble("whiteLimit", 0.7)));
+            c.WhiteLimitAirplay = Math.Max(0.2, Math.Min(1.0, PrefDouble("whiteLimitAirplay", 0.45)));
             // target colours: what a pure red/green/blue should become (hue correction). Identity = primaries.
             c.CalRedTo   = HexColour(PrefString("calRedTo",   "#ff0000"), 0xFF0000);
             c.CalGreenTo = HexColour(PrefString("calGreenTo", "#00ff00"), 0x00FF00);

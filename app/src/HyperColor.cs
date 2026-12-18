@@ -73,11 +73,35 @@ namespace TizenAmbilight
         static float Clamp01(double v) { return v <= 0 ? 0f : v >= 1 ? 1f : (float)v; }
 
         /// <summary>Linear in → encoded out. Order: target-colour matrix, channel strength, gain (all
-        /// linear), sRGB encode, gamma, saturation (calSat, about the max channel), backlight floor.</summary>
+        /// linear), sRGB encode, gamma, saturation (calSat, about the max channel), white limiter, backlight floor.</summary>
         public static void Process(ref float r, ref float g, ref float b,
                                    double calRed, double calGreen, double calBlue, double calSat,
                                    int redTo, int greenTo, int blueTo,
                                    double gain, double gamma, double backlight)
+        {
+            Process(ref r, ref g, ref b, calRed, calGreen, calBlue, calSat, redTo, greenTo, blueTo,
+                    gain, gamma, backlight, 1.0);
+        }
+
+        /// <summary>White limiter, on encoded values. The white part of a colour is its smallest
+        /// channel; only that part is scaled by <paramref name="limit"/>. Pure white ends at the limit,
+        /// a fully saturated colour (one channel at 0) is untouched, and a pastel loses brightness and
+        /// gains saturation. On an RGBW strip whose controller derives W from min(R,G,B) (WLED
+        /// auto-white) this is exactly the part that drives the extra white LED. 1 = off.</summary>
+        public static void LimitWhite(ref float r, ref float g, ref float b, double limit)
+        {
+            if (limit >= 1.0) return;
+            if (limit < 0.0) limit = 0.0;
+            float w = Math.Min(r, Math.Min(g, b));
+            if (w <= 0f) return;
+            float cut = w * (float)(1.0 - limit);
+            r -= cut; g -= cut; b -= cut;
+        }
+
+        public static void Process(ref float r, ref float g, ref float b,
+                                   double calRed, double calGreen, double calBlue, double calSat,
+                                   int redTo, int greenTo, int blueTo,
+                                   double gain, double gamma, double backlight, double whiteLimit)
         {
             double lr = r, lg = g, lb = b;
             if (redTo != 0xFF0000 || greenTo != 0x00FF00 || blueTo != 0x0000FF)
@@ -101,6 +125,7 @@ namespace TizenAmbilight
                 eg = Clamp01(mx + (eg - mx) * calSat);
                 eb = Clamp01(mx + (eb - mx) * calSat);
             }
+            LimitWhite(ref er, ref eg, ref eb, whiteLimit);
             float floor = (float)backlight;
             r = Math.Max(er, floor); g = Math.Max(eg, floor); b = Math.Max(eb, floor);
         }
