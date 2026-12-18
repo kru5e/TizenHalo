@@ -76,6 +76,16 @@ namespace TizenAmbilight
         /// WLED shows its own preset. Opening the TV menu (it sends "run", as does "Resume capture")
         /// ends the cooldown early: an explicit user start.
         /// Returns the config to continue with (settings may change during the cooldown).</summary>
+        static string BuildStamp()
+        {
+            try
+            {
+                string loc = typeof(StartStorm).Assembly.Location;
+                return string.IsNullOrEmpty(loc) ? "" : File.GetLastWriteTimeUtc(loc).Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+            catch { return ""; }
+        }
+
         static Config CrashStormGuard(Config cfg)
         {
             List<long> starts;
@@ -83,6 +93,17 @@ namespace TizenAmbilight
             string path = Path.Combine(StateDir, "service-starts.txt");
             try
             {
+                // A fresh install (new or rebuilt package) restarts the service on purpose; those starts
+                // must not add up to a "crash storm". The installed assembly's write time identifies the build.
+                string buildPath = Path.Combine(StateDir, "service-build.txt");
+                string build = BuildStamp();
+                string seen = File.Exists(buildPath) ? File.ReadAllText(buildPath) : null;
+                if (StartStorm.IsNewBuild(seen, build))
+                {
+                    if (File.Exists(path)) File.Delete(path);
+                    File.WriteAllText(buildPath, build);
+                    L("new build " + build + ": start history cleared");
+                }
                 starts = StartStorm.Recent(File.Exists(path) ? StartStorm.Parse(File.ReadAllLines(path)) : null, now);
                 starts.Add(now);
                 File.WriteAllLines(path, StartStorm.Format(starts));

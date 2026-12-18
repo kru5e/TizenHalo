@@ -63,6 +63,10 @@ static class SupervisionTests
         Check(lines.Length == 2 && lines[0] == "1800000000000" && lines[1] == "1800000060000", "Format is invariant decimal");
 
         // instance lock: only a lock held by another process is contention; storage errors run unguarded
+        Check(StartStorm.IsNewBuild(null, "123"), "first run with a stamp: new build");
+        Check(StartStorm.IsNewBuild("122", "123"), "reinstall: new build");
+        Check(!StartStorm.IsNewBuild("123\n", "123"), "same build: keep history");
+        Check(!StartStorm.IsNewBuild("122", ""), "unknown stamp never clears");
         Check(StartStorm.IsLockContention(11), "Linux EWOULDBLOCK is contention");
         Check(StartStorm.IsLockContention(35), "macOS EWOULDBLOCK is contention");
         Check(StartStorm.IsLockContention(unchecked((int)0x80070020)), "sharing violation is contention");

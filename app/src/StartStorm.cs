@@ -60,6 +60,14 @@ namespace TizenAmbilight
                    hresult == unchecked((int)0x80070020) || hresult == unchecked((int)0x80070021);
         }
 
+        /// <summary>True when the installed build differs from the one that recorded the start history
+        /// (a reinstall); an unknown current stamp never clears anything.</summary>
+        public static bool IsNewBuild(string seen, string current)
+        {
+            if (string.IsNullOrEmpty(current)) return false;
+            return seen == null || seen.Trim() != current;
+        }
+
         /// <summary>Persisted form: one invariant integer (Unix ms) per line; anything else is skipped.</summary>
         public static List<long> Parse(IEnumerable<string> lines)
         {

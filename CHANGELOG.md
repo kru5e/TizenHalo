@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.6-kru5e (fork)
+
+- Crash-storm guard ignores reinstalls: when the installed build changes (assembly write time), the start
+  history is cleared, so several installs in a row no longer trigger the 10-minute cooldown.
+
 ## 1.3.5-kru5e (fork)
 
 - White limiter keeps hue and saturation: the whole colour is scaled by 1 - (1 - limit) * min/max instead
